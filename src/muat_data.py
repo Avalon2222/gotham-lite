@@ -168,6 +168,9 @@ def muat_simpul(path: str | None = None) -> pd.DataFrame:
     angka = pd.to_numeric(teks, errors="coerce").fillna(0)
     df["tersanksi"] = ((angka != 0) | teks.isin(["true", "ya", "yes"])).astype(int)
     df["nama"] = df["nama"].str.strip().replace("", "(tanpa nama)")
+    # Tipe berspasi (" Vessel") dulu lolos dari saringan tipe == "Vessel", jadi kapalnya hilang dari
+    # tabel kapal dan ringkasan, serta warnanya di graf jatuh ke warna "lainnya".
+    df["tipe"] = df["tipe"].str.strip()
     df["tahun"] = pd.to_numeric(df["tanggal"].str[:4], errors="coerce").astype("Int64")
     # id berspasi tidak cocok dengan sumber/tujuan relasi, dan id kosong bukan entitas.
     df["id"] = df["id"].str.strip()
@@ -187,7 +190,7 @@ def muat_relasi(path: str | None = None) -> pd.DataFrame:
     # dulu ikut tampil sebagai "1500%" di label relasi.
     df["persen"] = persen.where((persen >= 0) & (persen <= 100))
     # Sama seperti id simpul: sumber/tujuan berspasi membuat relasinya diam-diam tidak masuk graf.
-    for kolom in ("sumber", "tujuan"):
+    for kolom in ("sumber", "tujuan", "tipe"):
         df[kolom] = df[kolom].str.strip()
     # Relasi tanpa salah satu ujung tidak bisa digambar, dan relasi ke diri sendiri hanya menambah
     # lingkaran di graf tanpa informasi.
