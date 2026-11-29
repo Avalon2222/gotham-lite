@@ -141,3 +141,10 @@ def test_gabung_mmsi_kapal_berspasi_atau_desimal():
     for mmsi in [" 351000001 ", "351000001.0"]:
         kapal = pd.DataFrame([{"id": "V1", "mmsi": mmsi, "nama": "Tanker Alpha", **kolom}])
         assert ais.gabung_dengan_kapal(df, kapal).loc[0, "nama"] == "Tanker Alpha"
+
+
+def test_pesan_langganan_mmsi_dirapikan():
+    p = ais.pesan_langganan("k", mmsi=[351000001.0, " 351000002 ", "351000001.0", "", None])
+    assert p["FiltersShipMMSI"] == ["351000001", "351000002"]
+    # Daftar yang hanya berisi nilai kosong tidak membuat server menyaring "semua kapal tanpa MMSI".
+    assert "FiltersShipMMSI" not in ais.pesan_langganan("k", mmsi=["", None])
