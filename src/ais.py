@@ -53,7 +53,11 @@ def pesan_langganan(api_key: str, bounding_boxes=None, tipe_pesan=None, mmsi: li
         "FilterMessageTypes": tipe_pesan or TIPE_PESAN,
     }
     if mmsi:
-        pesan["FiltersShipMMSI"] = [str(m) for m in mmsi]
+        # Server menyaring per teks MMSI yang persis; "351000001.0" dari kolom angka, spasi di tepi,
+        # nilai kosong, dan MMSI ganda dulu dikirim apa adanya sehingga kapal targetnya tidak pernah cocok.
+        bersih = [m for m in (_teks_mmsi(x) for x in mmsi) if m]
+        if bersih:
+            pesan["FiltersShipMMSI"] = list(dict.fromkeys(bersih))
     return pesan
 
 
