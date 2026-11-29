@@ -185,3 +185,18 @@ def test_muat_relasi_persen_di_luar_rentang_dan_relasi_tanpa_ujung(tmp_path):
     assert r["id"].tolist() == ["r1", "r2", "r3"]
     assert pd.isna(r["persen"].iloc[0]) and pd.isna(r["persen"].iloc[1])
     assert r["persen"].iloc[2] == 100.0
+
+
+def test_tipe_simpul_dan_relasi_berspasi_dirapikan(tmp_path):
+    dasar = {"nama": "X", "alias": "", "negara": "", "topik": "", "dataset": "uji", "program": "",
+             "tanggal": "", "jabatan": "", "imo": "", "mmsi": "", "bendera": "", "jenis_kapal": "", "tersanksi": 1,
+             "catatan": "", "url_sumber": "", "pertama_terlihat": "", "terakhir_berubah": ""}
+    simpul = pd.DataFrame([{"id": "A", "tipe": " Vessel ", **dasar}, {"id": "B", "tipe": "Company", **dasar}])
+    simpul.to_csv(tmp_path / "simpul.csv.gz", index=False, compression="gzip")
+    df = muat_data.muat_simpul(str(tmp_path / "simpul.csv.gz"))
+    assert df["tipe"].tolist() == ["Vessel", "Company"]
+    relasi = pd.DataFrame([{"id": "r", "sumber": "B", "tujuan": "A", "tipe": "Ownership ", "peran": "", "mulai": "",
+                            "selesai": "", "dataset": "uji", "persen": ""}])
+    relasi.to_csv(tmp_path / "relasi.csv.gz", index=False, compression="gzip")
+    r = muat_data.muat_relasi(str(tmp_path / "relasi.csv.gz"))
+    assert r.loc[0, "tipe"] == "Ownership"
