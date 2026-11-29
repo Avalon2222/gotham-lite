@@ -202,6 +202,10 @@ def dengarkan(api_key: str, mmsi_target: list[str] | set[str], durasi: int = DUR
                     pesan = json.loads(mentah)
                 except json.JSONDecodeError:
                     continue
+                # JSON yang sah tetapi bukan objek ("[]", "null", "\"ok\"") dulu mematikan sesi
+                # dengan AttributeError di pesan.get; lewati seperti pesan rusak lainnya.
+                if not isinstance(pesan, dict):
+                    continue
                 if "error" in pesan and "MessageType" not in pesan:
                     raise AisError(f"aisstream.io menolak: {pesan['error']}")
                 if pesan.get("MessageType") == "SubscriptionConfirmation":

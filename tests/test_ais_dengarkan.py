@@ -118,3 +118,11 @@ def test_dengarkan_himpunan_mmsi_dipotong_secara_tetap(pasang_ws):
     ais.dengarkan("kunci", target, durasi=0.1)
     dikirim = ws.terkirim[0]["FiltersShipMMSI"]
     assert dikirim == sorted(target)[:ais.MAKS_MMSI]
+
+
+def test_dengarkan_abaikan_json_bukan_objek(pasang_ws):
+    pasang_ws(["[]", "null", "\"ok\"", "123", _pesan("351000001", lat=2.0)])
+    df, jumlah, unik = ais.dengarkan("kunci", ["351000001"], durasi=0.2)
+    assert jumlah == 1
+    assert unik == 1
+    assert df.loc[0, "lat"] == 2.0
