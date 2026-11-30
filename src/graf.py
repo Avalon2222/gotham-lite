@@ -449,3 +449,16 @@ def warna_tipe(tipe: str) -> str:
 
 def label_tipe_semua() -> dict[str, str]:
     return dict(LABEL_TIPE)
+
+
+def umur_kapal(tahun: pd.Series, tahun_acuan: int | None = None) -> pd.Series:
+    """Umur kapal (tahun) dari tahun pembuatan, terhadap tahun berjalan bila ``tahun_acuan`` kosong.
+
+    Tahun yang tidak masuk akal (sebelum 1900, setelah tahun acuan, atau teks) dibuang, supaya
+    salah ketik seperti "0" atau "2099" tidak membuat median umur armada bayangan melonjak.
+    """
+    if tahun_acuan is None:
+        tahun_acuan = pd.Timestamp.now(tz="UTC").year
+    th = pd.to_numeric(tahun, errors="coerce")
+    th = th[(th >= 1900) & (th <= tahun_acuan)]
+    return (tahun_acuan - th).astype(int)

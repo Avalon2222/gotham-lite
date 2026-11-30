@@ -353,3 +353,14 @@ def test_tabel_kapal_bendera_ganda_diterjemahkan_semua(G, simpul_kecil):
     tabel = graf.tabel_kapal(G, simpul)
     assert tabel.loc["V1", "nama_bendera"] == "Panama, Liberia"
     assert tabel.loc["V2", "nama_bendera"] == "Kepulauan Marshall"
+
+
+def test_umur_kapal_membuang_tahun_tidak_masuk_akal():
+    tahun = pd.Series([2000, 1999, 0, 2099, None, 1890], dtype="Int64")
+    assert list(graf.umur_kapal(tahun, 2026)) == [26, 27]
+    assert list(graf.umur_kapal(pd.Series(["2010", "abc"]), 2026)) == [16]
+
+
+def test_umur_kapal_bawaan_memakai_tahun_berjalan():
+    tahun_ini = pd.Timestamp.now(tz="UTC").year
+    assert list(graf.umur_kapal(pd.Series([tahun_ini - 5]))) == [5]
