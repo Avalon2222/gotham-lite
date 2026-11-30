@@ -544,7 +544,7 @@ with tab_kapal:
     tanker = kapal_s["jenis_kapal"].str.contains("Tanker", case=False).mean() if len(kapal_s) else 0
     m3.metric("Tanker", f"{tanker:.0%}", help="Porsi kapal tersanksi yang berjenis tanker minyak/kimia/gas.")
     m4.metric("Bendera kemudahan", f"{foc:.0%}", help="Terdaftar di negara 'flag of convenience' menurut daftar ITF (Panama, Liberia, Kamerun, Gabon, ...).")
-    umur = (2026 - kapal_s["tahun"].dropna().astype(int))
+    umur = graf.umur_kapal(kapal_s["tahun"])
     m5.metric("Umur median", f"{int(umur.median())} tahun" if len(umur) else "-", help="Armada bayangan identik dengan tanker tua.")
 
     g1, g2 = st.columns(2)
@@ -573,7 +573,7 @@ with tab_kapal:
         st.plotly_chart(rapikan(fig, 400), width="stretch")
     with g4:
         th = kapal_s["tahun"].dropna().astype(int)
-        th = th[(th > 1950) & (th <= 2026)]
+        th = th[(th > 1950) & (th <= pd.Timestamp.now(tz="UTC").year)]
         fig = px.histogram(th, nbins=30, title="Tahun pembuatan kapal tersanksi", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{x}: %{y} kapal<extra></extra>", marker_line_width=0)
         fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title="kapal", bargap=0.08)
