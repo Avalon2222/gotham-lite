@@ -364,3 +364,12 @@ def test_umur_kapal_membuang_tahun_tidak_masuk_akal():
 def test_umur_kapal_bawaan_memakai_tahun_berjalan():
     tahun_ini = pd.Timestamp.now(tz="UTC").year
     assert list(graf.umur_kapal(pd.Series([tahun_ini - 5]))) == [5]
+
+
+def test_ekspor_kapal_csv_judul_dan_bom():
+    df = pd.DataFrame({"nama": ["Сибирь"], "imo": ["9123456"], "mmsi": [""], "kolom_lain": [1]})
+    isi = graf.ekspor_kapal_csv(df)
+    assert isi.startswith(b"\xef\xbb\xbf")
+    teks = isi.decode("utf-8-sig").splitlines()
+    assert teks[0] == "Kapal,IMO,MMSI"
+    assert teks[1].startswith("Сибирь,9123456")
