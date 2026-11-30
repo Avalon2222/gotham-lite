@@ -606,6 +606,8 @@ with tab_kapal:
         hide_index=True, width="stretch", height=380,
     )
     st.caption(f"{angka(len(tampil_kapal))} kapal ditampilkan. Klik judul kolom untuk mengurutkan.")
+    st.download_button("⬇️ Download daftar kapal (CSV)", graf.ekspor_kapal_csv(tampil_kapal.sort_values("jumlah_relasi", ascending=False)),
+                       "kapal_tersanksi.csv", "text/csv")
 
     st.markdown("#### Rantai kepemilikan sebuah kapal")
     pilihan_kapal = kapal_s[kapal_s["jumlah_relasi"] > 0].sort_values("jumlah_relasi", ascending=False)

@@ -462,3 +462,19 @@ def umur_kapal(tahun: pd.Series, tahun_acuan: int | None = None) -> pd.Series:
     th = pd.to_numeric(tahun, errors="coerce")
     th = th[(th >= 1900) & (th <= tahun_acuan)]
     return (tahun_acuan - th).astype(int)
+
+
+KOLOM_EKSPOR_KAPAL = {
+    "nama": "Kapal", "nama_bendera": "Bendera", "jenis_kapal": "Jenis", "imo": "IMO", "mmsi": "MMSI",
+    "tahun": "Dibangun", "program": "Program", "pemilik": "Pemilik / operator tercatat", "jumlah_relasi": "Relasi",
+}
+
+
+def ekspor_kapal_csv(kapal: pd.DataFrame) -> bytes:
+    """CSV daftar kapal dengan judul kolom yang mudah dibaca, dalam UTF-8 ber-BOM.
+
+    BOM membuat Excel membaca nama beraksara Kiril/Arab dengan benar alih-alih karakter acak.
+    Kolom yang tidak ada di tabel dilewati.
+    """
+    ada = [k for k in KOLOM_EKSPOR_KAPAL if k in kapal.columns]
+    return kapal[ada].rename(columns=KOLOM_EKSPOR_KAPAL).to_csv(index=False).encode("utf-8-sig")
