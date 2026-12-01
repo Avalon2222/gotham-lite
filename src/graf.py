@@ -518,3 +518,26 @@ def pemilik_armada(G: nx.MultiDiGraph, n: int = 10) -> pd.DataFrame:
     } for u, vs in milik.items()]
     hasil = pd.DataFrame(baris, columns=kolom).sort_values(["kapal", "nama"], ascending=[False, True], kind="mergesort")
     return hasil.head(max(n, 0)).reset_index(drop=True)
+
+
+def temuan_cepat(H: nx.Graph, simpul: pd.DataFrame) -> list[str]:
+    """Kalimat temuan singkat: porsi yang tersanksi, negara dan program teratas, serta hub terbesar.
+
+    Data kosong menghasilkan list kosong.
+    """
+    if simpul.empty:
+        return []
+    kalimat = []
+    tersanksi = simpul[simpul["tersanksi"] == 1]
+    kalimat.append(f"{len(tersanksi):,} dari {len(simpul):,} entitas ({len(tersanksi) / len(simpul):.0%}) tersanksi langsung; "
+                   "sisanya masuk karena terhubung.")
+    negara = hitung_per_negara(tersanksi, 1)
+    if len(negara):
+        kalimat.append(f"Negara dengan entitas tersanksi terbanyak: {negara.loc[0, 'negara']} ({negara.loc[0, 'jumlah']:,}).")
+    program = hitung_program(simpul, 1)
+    if len(program):
+        kalimat.append(f"Program sanksi paling sering: {program.loc[0, 'program']}.")
+    hub = peringkat_hub(H, simpul, n=1) if H.number_of_nodes() else pd.DataFrame()
+    if len(hub):
+        kalimat.append(f"Hub terbesar: {hub.iloc[0]['nama']} dengan {int(hub.iloc[0]['derajat']):,} relasi.")
+    return kalimat
