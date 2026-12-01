@@ -758,6 +758,9 @@ di `src/ais.py`.
 # 8. TAB NETWORK STATS
 # ----------------------------------------------------------------------------
 with tab_stat:
+    temuan = graf.temuan_cepat(H, simpul)
+    if temuan:
+        st.markdown("**Temuan cepat:**\n" + "\n".join(f"- {k}" for k in temuan))
     s1, s2 = st.columns(2)
     with s1:
         tipe_df = simpul.groupby(["tipe", "tersanksi"]).size().reset_index(name="jumlah")

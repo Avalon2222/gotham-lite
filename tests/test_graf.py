@@ -394,3 +394,13 @@ def test_pemilik_armada_menghitung_kapal_per_pemilik(G):
     assert list(hasil["kapal"]) == [1, 1]
     assert hasil.loc[0, "kapal_tersanksi"] == 1
     assert graf.pemilik_armada(G, n=0).empty
+
+
+def test_temuan_cepat_graf_kecil(H, simpul_kecil):
+    kalimat = graf.temuan_cepat(H, simpul_kecil)
+    assert kalimat[0].startswith("6 dari 8 entitas (75%) tersanksi langsung")
+    assert kalimat[1].startswith("Negara dengan entitas tersanksi terbanyak: ")
+    assert kalimat[2] == "Program sanksi paling sering: EU-RUS."
+    # Holding Utama dan Oligarki Besar sama-sama punya 3 relasi; seri diputus menurut abjad.
+    assert kalimat[3] == "Hub terbesar: Holding Utama dengan 3 relasi."
+    assert graf.temuan_cepat(H, simpul_kecil.iloc[0:0]) == []
