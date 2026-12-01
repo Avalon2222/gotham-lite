@@ -386,3 +386,11 @@ def test_sebaran_umur_empat_kelas():
 def test_sebaran_umur_kosong():
     hasil = graf.sebaran_umur(pd.Series(dtype=float))
     assert hasil["jumlah"].sum() == 0 and (hasil["persen"] == 0).all()
+
+
+def test_pemilik_armada_menghitung_kapal_per_pemilik(G):
+    hasil = graf.pemilik_armada(G)
+    assert list(hasil["nama"]) == ["Holding Utama", "Pulau Terpencil"]
+    assert list(hasil["kapal"]) == [1, 1]
+    assert hasil.loc[0, "kapal_tersanksi"] == 1
+    assert graf.pemilik_armada(G, n=0).empty

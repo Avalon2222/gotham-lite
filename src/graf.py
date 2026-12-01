@@ -496,3 +496,25 @@ def sebaran_umur(umur: pd.Series) -> pd.DataFrame:
         jumlah = int(((u >= bawah) & (u < atas)).sum())
         baris.append({"kelas": label, "jumlah": jumlah, "persen": round(jumlah / len(u) * 100, 1) if len(u) else 0.0})
     return pd.DataFrame(baris)
+
+
+def pemilik_armada(G: nx.MultiDiGraph, n: int = 10) -> pd.DataFrame:
+    """Entitas yang memiliki/mengoperasikan kapal terbanyak secara langsung (relasi masuk ke simpul kapal).
+
+    Kolom: id, nama, tipe, tersanksi, kapal, kapal_tersanksi. Satu kapal dihitung sekali per pemilik walau
+    relasinya ganda (mis. "owner" dan "operator"). Urut jumlah kapal menurun, lalu nama.
+    """
+    kolom = ["id", "nama", "tipe", "tersanksi", "kapal", "kapal_tersanksi"]
+    milik: dict[str, set[str]] = {}
+    for u, v, d in G.edges(data=True):
+        if G.nodes[v].get("tipe") == "Vessel" and d.get("tipe") in ("Ownership", "Directorship", "Representation", "UnknownLink"):
+            milik.setdefault(u, set()).add(v)
+    if not milik:
+        return pd.DataFrame(columns=kolom)
+    baris = [{
+        "id": u, "nama": G.nodes[u].get("nama", u), "tipe": G.nodes[u].get("tipe", ""),
+        "tersanksi": int(G.nodes[u].get("tersanksi", 0)), "kapal": len(vs),
+        "kapal_tersanksi": sum(int(G.nodes[v].get("tersanksi", 0)) for v in vs),
+    } for u, vs in milik.items()]
+    hasil = pd.DataFrame(baris, columns=kolom).sort_values(["kapal", "nama"], ascending=[False, True], kind="mergesort")
+    return hasil.head(max(n, 0)).reset_index(drop=True)

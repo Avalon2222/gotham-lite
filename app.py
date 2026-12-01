@@ -168,6 +168,11 @@ def kapal_cache():
 
 
 @st.cache_data(show_spinner=False)
+def armada_cache(n: int = 15):
+    return graf.pemilik_armada(G, n)
+
+
+@st.cache_data(show_spinner=False)
 def paparan_cache(n: int):
     return graf.paparan(H, simpul, n)
 
@@ -546,6 +551,18 @@ with tab_kapal:
     m4.metric("Bendera kemudahan", f"{foc:.0%}", help="Terdaftar di negara 'flag of convenience' menurut daftar ITF (Panama, Liberia, Kamerun, Gabon, ...).")
     umur = graf.umur_kapal(kapal_s["tahun"])
     m5.metric("Umur median", f"{int(umur.median())} tahun" if len(umur) else "-", help="Armada bayangan identik dengan tanker tua.")
+
+    with st.expander("🏢 Siapa yang memegang kapal terbanyak?"):
+        armada = armada_cache(15).copy()
+        if armada.empty:
+            st.caption("Belum ada relasi kepemilikan kapal di data.")
+        else:
+            armada["Pemilik"] = ["● " + n if t else "○ " + n for n, t in zip(armada["nama"], armada["tersanksi"])]
+            armada["Tipe"] = armada["tipe"].map(label_tipe)
+            st.dataframe(armada[["Pemilik", "Tipe", "kapal", "kapal_tersanksi"]]
+                         .rename(columns={"kapal": "Kapal", "kapal_tersanksi": "…tersanksi"}),
+                         hide_index=True, width="stretch")
+            st.caption("● = pemilik ikut tersanksi. Dihitung dari relasi langsung (pemilik, operator, perwakilan) ke kapal.")
 
     su = graf.sebaran_umur(umur)
     fig_umur = px.bar(su, x="kelas", y="jumlah", text="jumlah", title="Umur kapal tersanksi",
