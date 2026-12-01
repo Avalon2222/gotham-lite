@@ -547,6 +547,16 @@ with tab_kapal:
     umur = graf.umur_kapal(kapal_s["tahun"])
     m5.metric("Umur median", f"{int(umur.median())} tahun" if len(umur) else "-", help="Armada bayangan identik dengan tanker tua.")
 
+    su = graf.sebaran_umur(umur)
+    fig_umur = px.bar(su, x="kelas", y="jumlah", text="jumlah", title="Umur kapal tersanksi",
+                      color="kelas", color_discrete_map={"≥ 25 tahun": EMAS}, color_discrete_sequence=[BIRU] * 3,
+                      custom_data=["persen"])
+    fig_umur.update_traces(hovertemplate="%{x}: %{y} kapal (%{customdata[0]}%)<extra></extra>", marker_line_width=0,
+                           textposition="outside", cliponaxis=False)
+    fig_umur.update_layout(showlegend=False, xaxis_title=None, yaxis_title="kapal")
+    st.plotly_chart(rapikan(fig_umur, 300), width="stretch")
+    st.caption("Emas = 25 tahun ke atas, usia ketika tanker biasanya sudah pensiun dari pasar resmi.")
+
     g1, g2 = st.columns(2)
     with g1:
         bendera = kapal_s["nama_bendera"].replace("", "Tidak tercatat").value_counts().head(15).reset_index()

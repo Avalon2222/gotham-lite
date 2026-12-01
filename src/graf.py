@@ -478,3 +478,21 @@ def ekspor_kapal_csv(kapal: pd.DataFrame) -> bytes:
     """
     ada = [k for k in KOLOM_EKSPOR_KAPAL if k in kapal.columns]
     return kapal[ada].rename(columns=KOLOM_EKSPOR_KAPAL).to_csv(index=False).encode("utf-8-sig")
+
+
+KELAS_UMUR = [(0, 10, "< 10 tahun"), (10, 20, "10–19 tahun"), (20, 25, "20–24 tahun"), (25, 1000, "≥ 25 tahun")]
+
+
+def sebaran_umur(umur: pd.Series) -> pd.DataFrame:
+    """Jumlah kapal per kelas umur (< 10, 10–19, 20–24, ≥ 25 tahun) beserta persennya.
+
+    Kelas ≥ 25 tahun penting: tanker setua itu biasanya sudah ditinggalkan pasar resmi dan banyak
+    berakhir di armada bayangan. Selalu empat baris berurutan; nilai kosong/negatif diabaikan.
+    """
+    u = pd.to_numeric(umur, errors="coerce")
+    u = u[u >= 0]
+    baris = []
+    for bawah, atas, label in KELAS_UMUR:
+        jumlah = int(((u >= bawah) & (u < atas)).sum())
+        baris.append({"kelas": label, "jumlah": jumlah, "persen": round(jumlah / len(u) * 100, 1) if len(u) else 0.0})
+    return pd.DataFrame(baris)

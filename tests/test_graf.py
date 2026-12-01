@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from src import graf
 
@@ -373,3 +374,15 @@ def test_ekspor_kapal_csv_judul_dan_bom():
     teks = isi.decode("utf-8-sig").splitlines()
     assert teks[0] == "Kapal,IMO,MMSI"
     assert teks[1].startswith("Сибирь,9123456")
+
+
+def test_sebaran_umur_empat_kelas():
+    hasil = graf.sebaran_umur(pd.Series([3, 10, 19, 24, 25, 40, None, -2]))
+    assert list(hasil["kelas"]) == ["< 10 tahun", "10–19 tahun", "20–24 tahun", "≥ 25 tahun"]
+    assert list(hasil["jumlah"]) == [1, 2, 1, 2]
+    assert hasil["persen"].sum() == pytest.approx(100.0)
+
+
+def test_sebaran_umur_kosong():
+    hasil = graf.sebaran_umur(pd.Series(dtype=float))
+    assert hasil["jumlah"].sum() == 0 and (hasil["persen"] == 0).all()
