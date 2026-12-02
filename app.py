@@ -906,6 +906,9 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
         d2.download_button("⬇️ relasi.csv.gz", f.read(), "relasi.csv.gz", "application/gzip", width="stretch")
     d3.download_button("⬇️ kapal_tersanksi.csv", kapal_cache().to_csv(index=False).encode(), "kapal_tersanksi.csv", "text/csv",
                        width="stretch")
+    st.download_button("📝 Unduh laporan Markdown", laporan.laporan_markdown(H, simpul, relasi).encode("utf-8"),
+                       "laporan_graf_sanksi.md", "text/markdown",
+                       help="Angka utama graf, negara dan program sanksi teratas, serta hub terbesar dalam format Markdown.")
     with st.expander("🩺 Cek kualitas data"):
         st.caption("Pemeriksaan otomatis: ID ganda, nama kosong, relasi ke simpul yang tidak ada, kapal tanpa IMO/MMSI, "
                    "persen kepemilikan tidak wajar. Baris berstatus *perhatian* perlu dicek sebelum angka dikutip.")
