@@ -909,6 +909,9 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
     st.download_button("📝 Unduh laporan Markdown", laporan.laporan_markdown(H, simpul, relasi).encode("utf-8"),
                        "laporan_graf_sanksi.md", "text/markdown",
                        help="Angka utama graf, negara dan program sanksi teratas, serta hub terbesar dalam format Markdown.")
+    with st.expander("📣 Teks ringkas untuk dibagikan"):
+        st.caption("Satu paragraf (maks. 280 karakter) yang merangkum graf saat ini. Salin dari kotak di bawah.")
+        st.code(laporan.teks_bagikan(H, simpul, relasi), language=None)
     with st.expander("🩺 Cek kualitas data"):
         st.caption("Pemeriksaan otomatis: ID ganda, nama kosong, relasi ke simpul yang tidak ada, kapal tanpa IMO/MMSI, "
                    "persen kepemilikan tidak wajar. Baris berstatus *perhatian* perlu dicek sebelum angka dikutip.")

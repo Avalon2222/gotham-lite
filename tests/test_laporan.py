@@ -57,3 +57,17 @@ def test_laporan_markdown_lengkap(H, simpul_kecil, relasi_kecil):
 def test_laporan_markdown_kosong(H, relasi_kecil):
     kosong = pd.DataFrame(columns=["id", "tipe", "nama", "tersanksi", "negara", "program"])
     assert "Tidak ada data" in laporan.laporan_markdown(H, kosong, relasi_kecil)
+
+
+def test_teks_bagikan_lengkap_dan_dipotong(H, simpul_kecil, relasi_kecil):
+    teks = laporan.teks_bagikan(H, simpul_kecil, relasi_kecil)
+    r = graf.ringkasan(H, simpul_kecil, relasi_kecil)
+    assert teks.startswith(f"Gotham Lite: {r['simpul']} entitas dan {r['relasi']} relasi dari OpenSanctions, {r['tersanksi']} tersanksi langsung")
+    assert "Negara teratas:" in teks and teks.endswith("#sanksi #OSINT") and len(teks) <= 280
+    pendek = laporan.teks_bagikan(H, simpul_kecil, relasi_kecil, batas=40)
+    assert len(pendek) <= 40 and pendek.endswith("…")
+
+
+def test_teks_bagikan_kosong(H, relasi_kecil):
+    kosong = pd.DataFrame(columns=["id", "tipe", "nama", "tersanksi", "negara", "program"])
+    assert "belum ada data" in laporan.teks_bagikan(H, kosong, relasi_kecil)

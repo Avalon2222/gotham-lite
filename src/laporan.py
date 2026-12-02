@@ -79,3 +79,21 @@ def laporan_markdown(H: nx.Graph, simpul: pd.DataFrame, relasi: pd.DataFrame, n_
         baris += [f"| {h['nama']} | {h['tipe']} | {int(h['derajat'])} |" for _, h in hub.iterrows()]
     baris += ["", "_Sumber: OpenSanctions (CC BY-NC 4.0); diolah di Gotham Lite._"]
     return "\n".join(baris)
+
+
+def teks_bagikan(H: nx.Graph, simpul: pd.DataFrame, relasi: pd.DataFrame, batas: int = 280) -> str:
+    """Satu paragraf pendek (maks. `batas` karakter) yang merangkum graf, siap ditempel ke media sosial."""
+    if simpul.empty:
+        return "Gotham Lite: belum ada data graf sanksi yang dimuat."
+    r = graf.ringkasan(H, simpul, relasi)
+    negara = graf.hitung_per_negara(simpul, 1)
+    teks = (
+        f"Gotham Lite: {r['simpul']:,} entitas dan {r['relasi']:,} relasi dari OpenSanctions, {r['tersanksi']:,} tersanksi langsung "
+        f"dan {r['kapal']:,} kapal. Komponen terbesar {r['komponen_terbesar']:,} simpul."
+    )
+    if not negara.empty:
+        teks += f" Negara teratas: {negara.iloc[0]['negara']}."
+    teks += " #sanksi #OSINT"
+    if len(teks) > batas:
+        teks = teks[: batas - 1].rstrip() + "…"
+    return teks
