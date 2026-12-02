@@ -50,3 +50,32 @@ def cek_kualitas(simpul: pd.DataFrame, relasi: pd.DataFrame) -> pd.DataFrame:
         catat("Persen kepemilikan di luar 0–100", persen_aneh, persen_aneh > 0)
 
     return pd.DataFrame(baris, columns=["pemeriksaan", "nilai", "status"])
+
+
+def laporan_markdown(H: nx.Graph, simpul: pd.DataFrame, relasi: pd.DataFrame, n_teratas: int = 5) -> str:
+    """Laporan Markdown: angka utama graf, negara dan program sanksi teratas, hub terbesar."""
+    baris = ["# Gotham Lite: graf jaringan sanksi", ""]
+    if simpul.empty:
+        baris.append("_Tidak ada data._")
+        return "\n".join(baris)
+    r = graf.ringkasan(H, simpul, relasi)
+    baris += [
+        f"- Simpul: **{r['simpul']:,}** (orang {r['orang']:,}, perusahaan {r['perusahaan']:,}, kapal {r['kapal']:,})",
+        f"- Relasi: **{r['relasi']:,}**; komponen terhubung **{r['komponen']:,}**, terbesar **{r['komponen_terbesar']:,}** simpul",
+        f"- Tersanksi langsung: **{r['tersanksi']:,}**; terkait tanpa sanksi: **{r['tidak_tersanksi']:,}**",
+        f"- Derajat rata-rata **{r['derajat_rata']:.1f}**, maksimum **{r['derajat_maks']}**",
+    ]
+    for kalimat in graf.temuan_cepat(H, simpul):
+        baris.append(f"- {kalimat}")
+    negara = graf.hitung_per_negara(simpul, n_teratas)
+    baris += ["", "## Negara teratas", "", "| Negara | Entitas |", "|---|---|"]
+    baris += [f"| {n.negara} | {int(n.jumlah):,} |" for n in negara.itertuples()]
+    program = graf.hitung_program(simpul, n_teratas)
+    baris += ["", "## Program sanksi teratas", "", "| Program | Entitas |", "|---|---|"]
+    baris += [f"| {p.program} | {int(p.jumlah):,} |" for p in program.itertuples()]
+    hub = graf.peringkat_hub(H, simpul, n_teratas) if hasattr(graf, "peringkat_hub") else pd.DataFrame()
+    if not hub.empty:
+        baris += ["", "## Hub terbesar", "", "| Nama | Tipe | Relasi |", "|---|---|---|"]
+        baris += [f"| {h['nama']} | {h['tipe']} | {int(h['derajat'])} |" for _, h in hub.iterrows()]
+    baris += ["", "_Sumber: OpenSanctions (CC BY-NC 4.0); diolah di Gotham Lite._"]
+    return "\n".join(baris)

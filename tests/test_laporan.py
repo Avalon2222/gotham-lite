@@ -43,3 +43,17 @@ def test_cek_kualitas_kapal_tanpa_identitas(simpul_kecil, relasi_kecil):
     hasil = _idx(laporan.cek_kualitas(simpul, relasi_kecil))
     assert hasil.loc["Kapal tanpa IMO dan MMSI", "nilai"] == str(int(kapal.sum()))
     assert len(laporan.cek_kualitas(simpul.iloc[0:0], relasi_kecil)) == 2
+
+
+def test_laporan_markdown_lengkap(H, simpul_kecil, relasi_kecil):
+    teks = laporan.laporan_markdown(H, simpul_kecil, relasi_kecil)
+    r = graf.ringkasan(H, simpul_kecil, relasi_kecil)
+    assert teks.startswith("# Gotham Lite: graf jaringan sanksi")
+    assert f"Simpul: **{r['simpul']}**" in teks and f"Relasi: **{r['relasi']}**" in teks
+    assert "## Negara teratas" in teks and "## Program sanksi teratas" in teks
+    assert "| Rusia |" in teks or "| Russia |" in teks
+
+
+def test_laporan_markdown_kosong(H, relasi_kecil):
+    kosong = pd.DataFrame(columns=["id", "tipe", "nama", "tersanksi", "negara", "program"])
+    assert "Tidak ada data" in laporan.laporan_markdown(H, kosong, relasi_kecil)
