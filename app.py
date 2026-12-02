@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, graf, muat_data
+from src import ais, graf, laporan, muat_data
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -906,6 +906,10 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
         d2.download_button("⬇️ relasi.csv.gz", f.read(), "relasi.csv.gz", "application/gzip", width="stretch")
     d3.download_button("⬇️ kapal_tersanksi.csv", kapal_cache().to_csv(index=False).encode(), "kapal_tersanksi.csv", "text/csv",
                        width="stretch")
+    with st.expander("🩺 Cek kualitas data"):
+        st.caption("Pemeriksaan otomatis: ID ganda, nama kosong, relasi ke simpul yang tidak ada, kapal tanpa IMO/MMSI, "
+                   "persen kepemilikan tidak wajar. Baris berstatus *perhatian* perlu dicek sebelum angka dikutip.")
+        st.dataframe(laporan.cek_kualitas(simpul, relasi), width="stretch", hide_index=True)
     st.info(DISCLAIMER)
 
 # ----------------------------------------------------------------------------
