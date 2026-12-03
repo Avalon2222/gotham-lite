@@ -999,3 +999,10 @@ Latihan bertingkat ada di `docs/LATIHAN.md`; penjelasan konsep di `docs/BELAJAR.
 """)
 
 st.caption(DISCLAIMER)
+
+# APA: pusat jaringan dan pengaturan graf ditulis ke URL di akhir setiap putaran. MENGAPA: alamat halaman bisa
+# disalin untuk membagikan jaringan yang sedang dibuka; nilai bawaan tidak ditulis supaya tautan tetap pendek.
+nilai_url = {"entitas": ss.pusat, "kedalaman": ss.radius, "maks": ss.maks_simpul, "tata_letak": TATA_LETAK[tata_letak]}
+bawaan_url = {"entitas": None, "kedalaman": 1, "maks": 80, "tata_letak": "fcose"}
+tautan.terapkan(st.query_params, tautan.buat_params(nilai_url, bawaan_url), list(bawaan_url))
+st.sidebar.caption("🔗 Jaringan yang sedang dibuka tersimpan di alamat halaman. Salin URL untuk membagikannya.")
