@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, graf, laporan, muat_data
+from src import ais, glosarium, graf, laporan, muat_data
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -922,6 +922,15 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
 # 10. TAB HOW IT WORKS
 # ----------------------------------------------------------------------------
 with tab_cara:
+    # APA: glosarium yang bisa dicari. MENGAPA: banyak singkatan teknis; pembaca baru bisa langsung mencari artinya.
+    with st.expander("📖 Glosarium istilah"):
+        kueri_istilah = st.text_input("Cari istilah", placeholder="contoh: derajat", key="cari_istilah")
+        hasil_istilah = glosarium.cari_istilah(kueri_istilah)
+        if not hasil_istilah:
+            st.caption("Istilah tidak ditemukan. Coba kata lain.")
+        for istilah, arti in hasil_istilah:
+            st.markdown(f"**{istilah}**: {arti}")
+
     st.markdown("#### Alur data")
     st.graphviz_chart("""
 digraph {
