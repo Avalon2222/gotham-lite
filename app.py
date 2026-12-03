@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, glosarium, graf, laporan, muat_data
+from src import ais, glosarium, graf, laporan, muat_data, tautan
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -215,11 +215,15 @@ def kotak_cari(label: str, kunci: str, bantuan: str = "", tipe: str | None = Non
 # 2. STATE EXPLORER
 # ----------------------------------------------------------------------------
 ss = st.session_state
+# APA: pengaturan awal bisa datang dari URL, dibaca sekali per sesi. MENGAPA: tautan yang dibagikan membuka
+# jaringan yang sama, dan URL rusak cukup diabaikan.
+ss.setdefault("params_awal", st.query_params.to_dict())
+params_url = ss.params_awal
 ss.setdefault("pusat", None)
 ss.setdefault("tampil", [])
 ss.setdefault("terpilih", None)
-ss.setdefault("radius", 1)
-ss.setdefault("maks_simpul", 80)
+ss.setdefault("radius", tautan.baca_pilihan(params_url, "kedalaman", [1, 2], 1))
+ss.setdefault("maks_simpul", tautan.baca_angka(params_url, "maks", 20, 250, 80))
 
 
 def mulai_dari(id_: str) -> None:
@@ -227,6 +231,14 @@ def mulai_dari(id_: str) -> None:
     ss.pusat = id_
     ss.terpilih = id_
     ss.tampil = graf.ego(H, id_, ss.radius, ss.maks_simpul)
+
+
+# APA: entitas di URL (?entitas=<id>) langsung dijadikan pusat explorer, sekali per sesi.
+if not ss.get("entitas_url_dipakai"):
+    ss.entitas_url_dipakai = True
+    id_url = str(params_url.get("entitas", "")).strip()
+    if id_url and id_url in H:
+        mulai_dari(id_url)
 
 
 def perluas_simpul(id_: str) -> None:
@@ -285,7 +297,8 @@ with st.sidebar:
         ss.radius, ss.maks_simpul = radius_baru, maks_baru
         if ss.pusat:
             mulai_dari(ss.pusat)
-    tata_letak = st.selectbox("Tata letak", list(TATA_LETAK), 0)
+    tata_letak = st.selectbox("Tata letak", list(TATA_LETAK), list(TATA_LETAK.values()).index(
+        tautan.baca_pilihan(params_url, "tata_letak", list(TATA_LETAK.values()), "fcose")))
     tampil_label_sisi = st.toggle("Tulis jenis relasi di garis", value=False,
                                   help="Berguna untuk graf kecil; pada graf besar tulisan saling tumpang tindih.")
 
