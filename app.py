@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, glosarium, graf, laporan, muat_data, tautan
+from src import ais, aksesibel, glosarium, graf, laporan, muat_data, tautan
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -584,7 +584,7 @@ with tab_kapal:
     fig_umur.update_traces(hovertemplate="%{x}: %{y} kapal (%{customdata[0]}%)<extra></extra>", marker_line_width=0,
                            textposition="outside", cliponaxis=False)
     fig_umur.update_layout(showlegend=False, xaxis_title=None, yaxis_title="kapal")
-    st.plotly_chart(rapikan(fig_umur, 300), width="stretch")
+    aksesibel.tampilkan_grafik(st, "g1", rapikan(fig_umur, 300), width="stretch")
     st.caption("Emas = 25 tahun ke atas, usia ketika tanker biasanya sudah pensiun dari pasar resmi.")
 
     g1, g2 = st.columns(2)
@@ -594,14 +594,14 @@ with tab_kapal:
         fig = px.bar(bendera.sort_values("jumlah"), x="jumlah", y="bendera", orientation="h",
                      title="Bendera kapal tersanksi (15 teratas)", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x} kapal<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 440), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g2", rapikan(fig, 440), width="stretch")
     with g2:
         jenis = kapal_s["jenis_kapal"].replace("", "Tidak tercatat").value_counts().head(12).reset_index()
         jenis.columns = ["jenis", "jumlah"]
         fig = px.bar(jenis.sort_values("jumlah"), x="jumlah", y="jenis", orientation="h",
                      title="Jenis kapal", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x} kapal<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 440), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g3", rapikan(fig, 440), width="stretch")
 
     g3, g4 = st.columns(2)
     with g3:
@@ -610,14 +610,14 @@ with tab_kapal:
         fig = px.bar(otoritas.sort_values("jumlah"), x="jumlah", y="judul", orientation="h",
                      title="Siapa yang mendaftarkan (dataset sumber)", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x} kapal<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 400), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g4", rapikan(fig, 400), width="stretch")
     with g4:
         th = kapal_s["tahun"].dropna().astype(int)
         th = th[(th > 1950) & (th <= pd.Timestamp.now(tz="UTC").year)]
         fig = px.histogram(th, nbins=30, title="Tahun pembuatan kapal tersanksi", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{x}: %{y} kapal<extra></extra>", marker_line_width=0)
         fig.update_layout(showlegend=False, xaxis_title=None, yaxis_title="kapal", bargap=0.08)
-        st.plotly_chart(rapikan(fig, 400), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g5", rapikan(fig, 400), width="stretch")
 
     st.markdown("#### Daftar kapal")
     f1, f2, f3 = st.columns([1, 1, 2])
@@ -736,7 +736,7 @@ with tab_kapal:
                                 showland=True, landcolor="#151a24", showocean=True, oceancolor="#0b0e14",
                                 coastlinecolor="#2b3a55", bgcolor="rgba(0,0,0,0)")
                 fig.update_layout(title=f"Kapal tersanksi yang memancar AIS · {kel_hasil} · {waktu:%d %b %Y %H:%M} UTC")
-                st.plotly_chart(rapikan(fig, 480), width="stretch")
+                aksesibel.tampilkan_grafik(st, "g6", rapikan(fig, 480), width="stretch")
                 st.dataframe(df_pos[["nama", "nama_ais", "bendera", "imo", "mmsi", "lat", "lon", "sog_knot", "status_nav", "program"]]
                              .rename(columns={"nama": "Nama di daftar", "nama_ais": "Nama di AIS", "bendera": "Bendera",
                                               "sog_knot": "Kecepatan (knot)", "status_nav": "Status", "program": "Program"}),
@@ -783,7 +783,7 @@ with tab_stat:
                      title="Entitas per tipe dan status", color_discrete_map={"Tersanksi": EMAS, "Hanya terhubung": ABU},
                      category_orders={"Tipe": [label_tipe(t) for t in ["Company", "Person", "Vessel", "Organization", "Airplane", "LegalEntity", "PublicBody", "Asset"]]})
         fig.update_traces(hovertemplate="%{y} · %{x}<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 380), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g7", rapikan(fig, 380), width="stretch")
     with s2:
         rel_df = relasi["tipe"].value_counts().reset_index()
         rel_df.columns = ["tipe", "jumlah"]
@@ -791,7 +791,7 @@ with tab_stat:
         fig = px.bar(rel_df.sort_values("jumlah"), x="jumlah", y="Relasi", orientation="h", title="Jenis relasi",
                      color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x}<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 380), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g8", rapikan(fig, 380), width="stretch")
 
     s3, s4 = st.columns(2)
     with s3:
@@ -800,7 +800,7 @@ with tab_stat:
                      color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{x} relasi: %{y} entitas<extra></extra>", marker_line_width=0)
         fig.update_layout(xaxis_title="relasi per entitas", yaxis_title=None)
-        st.plotly_chart(rapikan(fig, 360), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g9", rapikan(fig, 360), width="stretch")
         st.caption(f"Median {R['derajat_median']:.0f} relasi, rata-rata {R['derajat_rata']:.1f}, maksimum {angka(R['derajat_maks'])}. "
                    "Sebagian kecil simpul memegang sebagian besar relasi, pola 'ekor panjang' yang khas jaringan sosial.")
     with s4:
@@ -809,7 +809,7 @@ with tab_stat:
         fig = px.bar(kd, x="peringkat", y="ukuran", title="12 komponen terhubung terbesar", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{x}: %{y} entitas<extra></extra>", marker_line_width=0)
         fig.update_layout(xaxis_title=None, yaxis_title="entitas", yaxis_type="log")
-        st.plotly_chart(rapikan(fig, 360), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g10", rapikan(fig, 360), width="stretch")
         st.caption(f"Komponen terbesar memuat {komp[0] / R['simpul']:.0%} entitas; {angka(len(komp))} komponen lain terpisah "
                    "(skala logaritmik).")
 
@@ -842,13 +842,13 @@ with tab_stat:
         fig = px.bar(neg.sort_values("jumlah"), x="jumlah", y="negara", orientation="h",
                      title="Negara entitas tersanksi (15 teratas)", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x}<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 440), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g11", rapikan(fig, 440), width="stretch")
     with s6:
         prog = graf.hitung_program(simpul, 15)
         fig = px.bar(prog.sort_values("jumlah"), x="jumlah", y="program", orientation="h",
                      title="Program sanksi terbanyak", color_discrete_sequence=[BIRU])
         fig.update_traces(hovertemplate="%{y}: %{x}<extra></extra>", marker_line_width=0)
-        st.plotly_chart(rapikan(fig, 440), width="stretch")
+        aksesibel.tampilkan_grafik(st, "g12", rapikan(fig, 440), width="stretch")
     belajar("ukuran-ukuran jaringan", """
 Beberapa istilah yang dipakai di tab ini:
 
