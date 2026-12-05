@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, aksesibel, glosarium, graf, laporan, muat_data, tautan
+from src import ais, aksesibel, glosarium, graf, kesegaran, laporan, muat_data, tautan
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -333,6 +333,14 @@ k3.metric("Tersanksi", angka(R["tersanksi"]), help="Entitas bertopik sanction / 
 k4.metric("Kapal", angka(R["kapal"]))
 k5.metric("Komponen terhubung", angka(R["komponen"]), help="Kelompok entitas yang saling terhubung, terpisah dari kelompok lain.")
 k6.metric("Komponen terbesar", angka(R["komponen_terbesar"]), help="Jumlah entitas dalam gugus terbesar.")
+
+# APA: tanggal terakhir tiap dataset + umurnya, ringkasannya tampil di sidebar.
+# MENGAPA: pembaca langsung tahu seberapa baru data yang dilihat, dan pipeline pembaruan
+# yang macet cepat terlihat.
+KESEGARAN = [
+    kesegaran.ringkas_dataset("Graf OpenSanctions", [meta["dibangun_pada"]], "bulanan", baris=len(simpul)),
+]
+st.sidebar.caption(kesegaran.teks_lencana(KESEGARAN[0]))
 
 tab_explorer, tab_jalur, tab_kapal, tab_stat, tab_data, tab_cara = st.tabs(
     ["🕸️ Explorer", "🔗 Connections", "🚢 Shadow fleet", "📊 Network stats", "📋 Data & Sources", "🧭 How it works"]
