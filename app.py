@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, aksesibel, glosarium, graf, kesegaran, laporan, muat_data, tautan
+from src import ais, aksesibel, glosarium, graf, kesegaran, laporan, muat_data, panduan, tautan
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -341,15 +341,25 @@ KESEGARAN = [
     kesegaran.ringkas_dataset("Graf OpenSanctions", [meta["dibangun_pada"]], "bulanan", baris=len(simpul)),
 ]
 st.sidebar.caption(kesegaran.teks_lencana(KESEGARAN[0]))
+tampil_tips = st.sidebar.toggle("💡 Tips per tab", value=True,
+                                 help="Satu tips singkat di atas setiap tab, berganti setiap hari.")
 
-tab_explorer, tab_jalur, tab_kapal, tab_stat, tab_data, tab_cara = st.tabs(
-    ["🕸️ Explorer", "🔗 Connections", "🚢 Shadow fleet", "📊 Network stats", "📋 Data & Sources", "🧭 How it works"]
-)
+
+def tampilkan_tip(label: str) -> None:
+    """Satu tips singkat di atas tab, berganti setiap hari (lihat src/panduan.py)."""
+    tip = panduan.tip_hari_ini(label) if tampil_tips else None
+    if tip:
+        st.caption(panduan.teks_tip(tip))
+
+
+LABEL_TAB = ["🕸️ Explorer", "🔗 Connections", "🚢 Shadow fleet", "📊 Network stats", "📋 Data & Sources", "🧭 How it works"]
+tab_explorer, tab_jalur, tab_kapal, tab_stat, tab_data, tab_cara = st.tabs(LABEL_TAB)
 
 # ----------------------------------------------------------------------------
 # 5. TAB EXPLORER
 # ----------------------------------------------------------------------------
 with tab_explorer:
+    tampilkan_tip(LABEL_TAB[0])
     if not ss.pusat:
         st.info("Mulai dari sidebar: ketik nama (misalnya *Prigozhin*, *Rotenberg*, *Shamkhani*) atau pilih salah satu "
                 "kasus siap pakai. Lalu klik simpul untuk melihat detailnya, klik dua kali untuk memperluas tetangganya.")
@@ -487,6 +497,7 @@ Itulah pola umum komponen interaktif Streamlit: JavaScript menggambar, Python me
 # 6. TAB CONNECTIONS (jalur antara dua entitas)
 # ----------------------------------------------------------------------------
 with tab_jalur:
+    tampilkan_tip(LABEL_TAB[1])
     st.markdown("#### Apakah A terhubung ke B? Lewat siapa?")
     st.caption("Mencari sampai tiga jalur terpendek di graf tak berarah, lalu membacakannya sebagai kalimat.")
     PASANGAN = [("Vladimir Putin", "Igor Sechin"), ("Yevgeny Prigozhin", "Kim Jong-un"),
@@ -561,6 +572,7 @@ satu partai. Karena itu setiap langkah dibacakan lengkap dengan jenis relasinya,
 # 7. TAB SHADOW FLEET (kapal)
 # ----------------------------------------------------------------------------
 with tab_kapal:
+    tampilkan_tip(LABEL_TAB[2])
     kapal = kapal_cache()
     kapal_s = kapal[kapal["tersanksi"] == 1]
     foc = kapal_s["bendera"].isin(muat_data.BENDERA_KEMUDAHAN).mean() if len(kapal_s) else 0
@@ -779,6 +791,7 @@ di `src/ais.py`.
 # 8. TAB NETWORK STATS
 # ----------------------------------------------------------------------------
 with tab_stat:
+    tampilkan_tip(LABEL_TAB[3])
     temuan = graf.temuan_cepat(H, simpul)
     if temuan:
         st.markdown("**Temuan cepat:**\n" + "\n".join(f"- {k}" for k in temuan))
@@ -881,6 +894,7 @@ sebelas batang lainnya tidak akan terlihat.
 # 9. TAB DATA & SOURCES
 # ----------------------------------------------------------------------------
 with tab_data:
+    tampilkan_tip(LABEL_TAB[4])
     st.markdown(f"""
 #### Sumber
 - **[OpenSanctions](https://www.opensanctions.org)**, koleksi *default*: gabungan {angka(meta.get('jumlah_dataset', 0))}+ dataset
@@ -943,6 +957,7 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
 # 10. TAB HOW IT WORKS
 # ----------------------------------------------------------------------------
 with tab_cara:
+    tampilkan_tip(LABEL_TAB[5])
     # APA: cakupan dan umur setiap dataset. MENGAPA: rincian dari lencana 🕒 di sidebar.
     with st.expander("📅 Cakupan & kesegaran data"):
         st.caption("Tanggal terakhir tiap dataset dibanding hari ini. Status mengikuti jadwal pembaruan sumbernya: "
