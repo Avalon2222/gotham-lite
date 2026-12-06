@@ -47,6 +47,16 @@ OpenSanctions, kanvas Cytoscape untuk mengkliknya, dan networkx untuk menjawab p
 latihan nyata tentang pemrosesan data besar secara streaming, pemangkasan hub, BFS, jalur terpendek, dan komponen
 Streamlit berbasis JavaScript.
 
+## 🚀 Mulai dari sini
+
+**Siapa terhubung dengan siapa di jaringan entitas yang terkena sanksi?** Buka aplikasinya, lalu coba tiga langkah ini:
+
+1. **🕸️ Explorer**: Mulai dari satu entitas, lalu klik dua kali simpulnya untuk memunculkan tetangganya.
+2. **🔗 Connections**: Pilih dua entitas untuk melihat jalur terpendek yang menghubungkan keduanya.
+3. **🚢 Shadow fleet**: Saring kapal armada bayangan menurut bendera dan jenis, lalu buka satu kapal di Explorer.
+
+Langkah yang sama juga tampil di aplikasi, di expander **🚀 Mulai dari sini** di atas deretan tab.
+
 ## Fitur
 
 | Tab | Isi |
