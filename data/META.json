@@ -1,30 +1,30 @@
 {
   "sumber": "OpenSanctions (koleksi default)",
   "url": "https://data.opensanctions.org/datasets/latest/default/entities.ftm.json",
-  "dibangun_pada": "2026-11-05 10:55 UTC",
-  "jumlah_simpul": 84735,
-  "jumlah_relasi": 96661,
+  "dibangun_pada": "2026-12-06 06:28 UTC",
+  "jumlah_simpul": 86229,
+  "jumlah_relasi": 97892,
   "simpul_per_tipe": {
-    "Company": 56096,
-    "Person": 24295,
-    "Vessel": 2260,
-    "Organization": 1466,
+    "Company": 57054,
+    "Person": 24782,
+    "Vessel": 2269,
+    "Organization": 1505,
     "Airplane": 325,
-    "LegalEntity": 289,
+    "LegalEntity": 290,
     "PublicBody": 3,
     "Asset": 1
   },
   "relasi_per_tipe": {
-    "Ownership": 44791,
-    "Directorship": 34703,
-    "UnknownLink": 11783,
-    "Family": 2720,
-    "Representation": 1590,
+    "Ownership": 45438,
+    "Directorship": 35188,
+    "UnknownLink": 11845,
+    "Family": 2734,
+    "Representation": 1610,
     "Employment": 464,
     "Membership": 437,
-    "Associate": 173
+    "Associate": 176
   },
-  "benih_tersanksi": 123271,
-  "jumlah_dataset": 217,
-  "jumlah_kapal_tersanksi": 2041
+  "benih_tersanksi": 124191,
+  "jumlah_dataset": 225,
+  "jumlah_kapal_tersanksi": 2050
 }
