@@ -16,11 +16,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pandas requests
+          cache: pip
+      - run: pip install -r requirements.txt
       - name: Unduh koleksi default OpenSanctions dan bangun ulang graf
         run: python scripts/bangun_data.py
       - name: Pengujian cepat
-        run: pip install pytest networkx && python -m pytest tests/ -q
+        run: python -m pytest tests/ -q
       - name: Commit bila ada perubahan
         run: |
           git config user.name "github-actions[bot]"
