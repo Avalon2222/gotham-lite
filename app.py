@@ -25,7 +25,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
-from src import ais, aksesibel, glosarium, graf, kesegaran, laporan, muat_data, panduan, tautan
+from src import ais, aksesibel, glosarium, graf, kesegaran, laporan, muat_data, mulai_cepat, panduan, tautan
 from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, label_tipe, nama_negara
 
 # ----------------------------------------------------------------------------
@@ -353,6 +353,10 @@ def tampilkan_tip(label: str) -> None:
 
 
 LABEL_TAB = ["🕸️ Explorer", "🔗 Connections", "🚢 Shadow fleet", "📊 Network stats", "📋 Data & Sources", "🧭 How it works"]
+# APA: tiga langkah pertama untuk pengunjung baru (lihat src/mulai_cepat.py). MENGAPA: aplikasi ini punya
+# banyak tab; pengunjung yang baru datang langsung tahu harus mulai dari mana.
+with st.expander(mulai_cepat.JUDUL, expanded=False):
+    st.markdown(mulai_cepat.teks_mulai(LABEL_TAB))
 tab_explorer, tab_jalur, tab_kapal, tab_stat, tab_data, tab_cara = st.tabs(LABEL_TAB)
 
 # ----------------------------------------------------------------------------
