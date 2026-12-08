@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this app, its code, or its numbers, please cite it as below and credit the original data sources listed in references."
+type: software
+title: "Gotham Lite"
+abstract: "Everyone is connected to someone. Link analysis ala perangkat intelijen atas data sanksi publik: orang, perusahaan, dan kapal dalam satu graf yang bisa diklik, diperluas, dan dicari jalurnya. Python · networkx · Cytoscape · Streamlit"
+authors:
+  - alias: "Avalon2222"
+repository-code: "https://github.com/Avalon2222/gotham-lite"
+url: "https://gotham-lite.streamlit.app"
+license: MIT
+date-released: "2026-11-05"
+keywords:
+  - "ais"
+  - "cytoscape"
+  - "data-visualization"
+  - "followthemoney"
+  - "graph-analytics"
+  - "link-analysis"
+  - "networkx"
+  - "open-data"
+references:
+  - type: data
+    title: "OpenSanctions Default dataset"
+    authors:
+      - name: "OpenSanctions"
+    url: "https://www.opensanctions.org/datasets/default/"
+  - type: data
+    title: "aisstream.io WebSocket API"
+    authors:
+      - name: "aisstream.io"
+    url: "https://aisstream.io/documentation"

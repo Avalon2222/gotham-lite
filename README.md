@@ -167,6 +167,19 @@ gotham-lite/
 - Linimasa: kapan setiap relasi dan sanksi mulai tercatat.
 - Ekspor subgraf ke GraphML/Gephi.
 
+## 📚 Cara mengutip
+
+Kalau angka, grafik, atau kode dari proyek ini kamu pakai di tulisan, presentasi, atau laporan, kutip seperti ini (gaya APA):
+
+> Avalon2222. (2026). Gotham Lite [Perangkat lunak]. GitHub. https://github.com/Avalon2222/gotham-lite. Aplikasi web: https://gotham-lite.streamlit.app.
+
+Versi BibTeX, kutipan untuk setiap sumber data, dan tombol unduh `.bib` ada di aplikasi, bagian **📚 Cara mengutip** (satu tempat dengan glosarium). GitHub juga membaca [`CITATION.cff`](CITATION.cff), jadi tombol **Cite this repository** di sidebar repo langsung memberi format APA dan BibTeX.
+
+Yang paling penting tetap sumber aslinya. Sebutkan juga:
+
+- [OpenSanctions Default dataset](https://www.opensanctions.org/datasets/default/), OpenSanctions. Lisensi: CC BY-NC 4.0
+- [aisstream.io WebSocket API](https://aisstream.io/documentation), aisstream.io
+
 ## Lisensi
 
 Kode: MIT. Data OpenSanctions: [CC BY-NC 4.0](https://www.opensanctions.org/licensing/) (non-komersial dengan atribusi).
