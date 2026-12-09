@@ -1,0 +1,102 @@
+{
+  "dibuat": "2026-12-09T13:15:33+07:00",
+  "berkas": {
+    "META.json": {
+      "nama": "META.json",
+      "ukuran": 735,
+      "baris": 10,
+      "kolom": [
+        "benih_tersanksi",
+        "dibangun_pada",
+        "jumlah_dataset",
+        "jumlah_kapal_tersanksi",
+        "jumlah_relasi",
+        "jumlah_simpul",
+        "relasi_per_tipe",
+        "simpul_per_tipe",
+        "sumber",
+        "url"
+      ],
+      "sidik": "c5fb8f5ade66"
+    },
+    "dataset.csv": {
+      "nama": "dataset.csv",
+      "ukuran": 36941,
+      "baris": 225,
+      "kolom": [
+        "dataset",
+        "judul",
+        "penerbit",
+        "negara_penerbit",
+        "url",
+        "jumlah_simpul",
+        "jumlah_relasi"
+      ],
+      "sidik": "3d0db7757f4a"
+    },
+    "kapal_tersanksi.csv": {
+      "nama": "kapal_tersanksi.csv",
+      "ukuran": 585662,
+      "baris": 2050,
+      "kolom": [
+        "id",
+        "nama",
+        "bendera",
+        "jenis_kapal",
+        "imo",
+        "mmsi",
+        "tahun_dibangun",
+        "program",
+        "dataset",
+        "pemilik",
+        "jumlah_relasi",
+        "pertama_terlihat"
+      ],
+      "sidik": "8b4763a5f659"
+    },
+    "relasi.csv.gz": {
+      "nama": "relasi.csv.gz",
+      "ukuran": 4938632,
+      "baris": 97892,
+      "kolom": [
+        "id",
+        "sumber",
+        "tujuan",
+        "tipe",
+        "peran",
+        "mulai",
+        "selesai",
+        "dataset",
+        "persen"
+      ],
+      "sidik": "1057972f422c"
+    },
+    "simpul.csv.gz": {
+      "nama": "simpul.csv.gz",
+      "ukuran": 5377107,
+      "baris": 86229,
+      "kolom": [
+        "id",
+        "tipe",
+        "nama",
+        "alias",
+        "negara",
+        "topik",
+        "dataset",
+        "program",
+        "tanggal",
+        "jabatan",
+        "imo",
+        "mmsi",
+        "bendera",
+        "jenis_kapal",
+        "tersanksi",
+        "catatan",
+        "url_sumber",
+        "pertama_terlihat",
+        "terakhir_berubah"
+      ],
+      "sidik": "489f3581d6cd"
+    }
+  }
+}
