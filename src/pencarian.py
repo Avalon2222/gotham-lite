@@ -198,3 +198,27 @@ def contoh_markdown(cocokan: Cocokan, kata: str) -> str:
         isi = " · ".join(f"{nama}: {sorot(contoh.get(nama, ''), kata)}" for nama in cocokan.nama_kolom)
         baris.append(f"- {isi}")
     return "\n".join([judul, *baris])
+
+
+def baris_hasil(hasil: list[Cocokan]) -> list[dict[str, str]]:
+    """Semua contoh baris dari semua berkas, dengan kolom ``berkas`` di depan; kolom lain mengikuti urutan muncul."""
+    baris = []
+    for c in hasil:
+        for contoh in c.contoh:
+            baris.append({"berkas": c.berkas, **contoh})
+    return baris
+
+
+def hasil_csv(hasil: list[Cocokan]) -> str:
+    """Contoh baris yang cocok sebagai CSV; sel kosong untuk kolom yang tidak ada di berkas itu."""
+    baris = baris_hasil(hasil)
+    if not baris:
+        return "berkas\n"
+    return pd.DataFrame(baris).fillna("").to_csv(index=False, lineterminator="\n")
+
+
+def nama_berkas_hasil(kata: str, sekarang: datetime | None = None) -> str:
+    """``hasil_cari_<kata>_<tanggal WIB>.csv``; kata dirapikan jadi huruf kecil dan tanda hubung."""
+    sekarang = sekarang or datetime.now(WIB)
+    slug = re.sub(r"[^a-z0-9]+", "-", rapikan(kata)).strip("-")[:30] or "kata"
+    return f"hasil_cari_{slug}_{sekarang.astimezone(WIB):%Y-%m-%d}.csv"

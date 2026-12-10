@@ -130,3 +130,17 @@ def test_kata_contoh_ditemukan_di_data_repo():
     assert hasil, f"kata contoh {pencarian.CONTOH!r} harus ada di data"
     assert all(c.baris_cocok <= c.total_baris and c.contoh for c in hasil)
     assert pencarian.teks_ringkasan(hasil, pencarian.CONTOH, len(tabel)).startswith("Ditemukan ")
+
+
+def test_hasil_csv_dan_nama_berkas(folder):
+    hasil = pencarian.cari_di_data("jakarta", folder)
+    baris = pencarian.baris_hasil(hasil)
+    assert len(baris) == 5 and baris[0] == {"berkas": "catatan.csv", "id": "1", "teks": "Dari JAKARTA ke Bandung"}
+    csv = pencarian.hasil_csv(hasil)
+    assert csv.splitlines()[0] == "berkas,id,teks,kota,pulau,penduduk,a,b,nama,kode,tag"
+    assert csv.splitlines()[1] == "catatan.csv,1,Dari JAKARTA ke Bandung,,,,,,,,"
+    assert len(csv.splitlines()) == 6
+    assert pencarian.hasil_csv([]) == "berkas\n"
+    waktu = datetime(2026, 12, 10, 1, 30, tzinfo=pencarian.WIB)
+    assert pencarian.nama_berkas_hasil("Jákarta  Pusat!", waktu) == "hasil_cari_jakarta-pusat_2026-12-10.csv"
+    assert pencarian.nama_berkas_hasil("***", waktu) == "hasil_cari_kata_2026-12-10.csv"
