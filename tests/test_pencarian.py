@@ -144,3 +144,10 @@ def test_hasil_csv_dan_nama_berkas(folder):
     waktu = datetime(2026, 12, 10, 1, 30, tzinfo=pencarian.WIB)
     assert pencarian.nama_berkas_hasil("Jákarta  Pusat!", waktu) == "hasil_cari_jakarta-pusat_2026-12-10.csv"
     assert pencarian.nama_berkas_hasil("***", waktu) == "hasil_cari_kata_2026-12-10.csv"
+
+
+def test_readme_menjelaskan_pencarian_data():
+    readme = (pencarian.AKAR / "README.md").read_text(encoding="utf-8")
+    bagian = readme.split("## 🔍 Cari di semua data")[1].split("\n## ")[0]
+    assert "src/pencarian.py" in bagian and "cari_di_data" in bagian
+    assert pencarian.CONTOH in bagian
