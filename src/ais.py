@@ -1,33 +1,32 @@
 """
-src/ais.py - mencocokkan kapal tersanksi dengan siaran AIS langsung (aisstream.io)
+src/ais.py - mencocokkan kapal tersanksi dengan posisi AIS terakhirnya (Open Waters AIS)
 ====================================================================================
 AIS (Automatic Identification System) adalah sinyal radio yang wajib dipancarkan kapal besar:
-identitas (MMSI), posisi, kecepatan, haluan. aisstream.io meneruskan sinyal yang ditangkap ribuan
-penerima sukarelawan lewat WebSocket, gratis dengan kunci API.
+identitas (MMSI), posisi, kecepatan, haluan. Open Waters AIS (openwaters.io) mengumpulkan sinyal yang
+ditangkap penerima sukarelawan dan membuka posisi terakhir setiap kapal lewat HTTP, gratis dan tanpa kunci.
 
-Ide tab "Live AIS": ambil MMSI kapal yang ada di daftar sanksi (dari data/simpul.csv.gz), minta
-server hanya mengirim pesan kapal-kapal itu (``FiltersShipMMSI``, maksimum 200 MMSI per langganan
-menurut dokumentasi aisstream), dengarkan beberapa puluh detik, dan tampilkan yang saat itu sedang
-memancarkan posisinya. Berlangganan seluruh dunia tanpa filter MMSI tidak dipakai: volumenya ribuan
-pesan per detik dan server memutus klien yang tidak sanggup mengikuti. Kapal yang mematikan AIS
-(praktik umum "armada bayangan") tentu tidak akan muncul; itu sendiri sebuah temuan.
+Ide tab "Live AIS": ambil MMSI kapal yang ada di daftar sanksi (dari data/simpul.csv.gz), tanyakan posisi
+terakhirnya, dan tampilkan yang masih memancar belakangan ini. Tanpa kunci, satu permintaan memuat paling
+banyak 10 MMSI dan satu alamat boleh mengirim 20 permintaan per menit, jadi sekali pencarian mencakup 200 kapal.
+Kapal yang mematikan AIS (praktik umum "armada bayangan") tentu tidak akan muncul; itu sendiri sebuah temuan.
+
+Permintaannya dikirim browser pengunjung (src/ais_browser.py). Sampai akhir 2026 tab ini memakai aliran
+WebSocket aisstream.io, yang tutup permanen 31 Desember 2026.
 """
 
 from __future__ import annotations
 
-import json
 import math
-import os
-import time
 from datetime import datetime, timezone
 
 import pandas as pd
 
-URL_STREAM = "wss://stream.aisstream.io/v0/stream"
-SELURUH_DUNIA = [[[-90.0, -180.0], [90.0, 180.0]]]
-TIPE_PESAN = ["PositionReport", "StandardClassBPositionReport"]
-DURASI_DEFAULT = 30
-MAKS_MMSI = 200  # batas FiltersShipMMSI per langganan (dokumentasi aisstream.io)
+URL_API = "https://ais.openwaters.io/v1/vessels"
+NAMA_SUMBER = "Open Waters AIS"
+MMSI_PER_PERMINTAAN = 10  # batas satu permintaan tanpa kunci
+MAKS_MMSI = 200  # 20 permintaan per menit x 10 MMSI
+# Pilihan umur laporan di tab Live AIS -> nilai max_age untuk API.
+UMUR_LAPORAN = {"1 jam": "1h", "6 jam": "6h", "24 jam": "24h", "3 hari": "72h"}
 KOLOM = ["mmsi", "nama_ais", "lat", "lon", "sog_knot", "cog", "status_nav", "waktu_pesan"]
 
 STATUS_NAV = {0: "berlayar dengan mesin", 1: "berlabuh jangkar", 2: "tidak terkendali", 3: "olah gerak terbatas",
@@ -36,29 +35,7 @@ STATUS_NAV = {0: "berlayar dengan mesin", 1: "berlabuh jangkar", 2: "tidak terke
 
 
 class AisError(RuntimeError):
-    """Gagal terhubung atau tidak menerima pesan dari aisstream.io."""
-
-
-def ambil_api_key() -> str | None:
-    """Kunci API dari variabel lingkungan ``AISSTREAM_API_KEY`` (app.py mengisinya dari st.secrets)."""
-    kunci = os.environ.get("AISSTREAM_API_KEY", "").strip()
-    return kunci or None
-
-
-def pesan_langganan(api_key: str, bounding_boxes=None, tipe_pesan=None, mmsi: list[str] | None = None) -> dict:
-    """Pesan pertama ke server: wilayah, jenis pesan, dan (opsional) daftar MMSI yang disaring server."""
-    pesan = {
-        "APIKey": api_key,
-        "BoundingBoxes": bounding_boxes or SELURUH_DUNIA,
-        "FilterMessageTypes": tipe_pesan or TIPE_PESAN,
-    }
-    if mmsi:
-        # Server menyaring per teks MMSI yang persis; "351000001.0" dari kolom angka, spasi di tepi,
-        # nilai kosong, dan MMSI ganda dulu dikirim apa adanya sehingga kapal targetnya tidak pernah cocok.
-        bersih = [m for m in (_teks_mmsi(x) for x in mmsi) if m]
-        if bersih:
-            pesan["FiltersShipMMSI"] = list(dict.fromkeys(bersih))
-    return pesan
+    """Gagal mengambil data dari Open Waters AIS."""
 
 
 def _angka(v, default=None):
@@ -71,26 +48,10 @@ def _angka(v, default=None):
         return default
 
 
-def _waktu_meta(meta: dict):
-    """``time_utc`` aisstream berbentuk '2024-01-01 12:34:56.123456789 +0000 UTC'; ambil detiknya saja."""
-    teks = str(meta.get("time_utc", ""))[:19]
-    try:
-        waktu = pd.Timestamp(teks, tz="UTC")
-    except (ValueError, TypeError):
-        return None
-    return None if pd.isna(waktu) else waktu  # teks kosong menghasilkan NaT, bukan error
-
-
-def _mmsi_pesan(pesan: dict) -> str:
-    """MMSI dari MetaData, atau dari UserID di isi pesan bila MetaData tidak membawanya.
-
-    Sama seperti ``urai_posisi``; sebelumnya ``dengarkan`` hanya melihat MetaData sehingga posisi
-    kapal target yang hanya membawa UserID ikut terbuang.
-    """
-    meta = pesan.get("MetaData") or {}
-    isi = (pesan.get("Message") or {}).get(pesan.get("MessageType")) or {}
-    mmsi = meta.get("MMSI") or (isi.get("UserID") if isinstance(isi, dict) else None)
-    return _teks_mmsi(mmsi)
+def _rentang(v, batas: float) -> float | None:
+    """Nilai 0 sampai sebelum ``batas``. Di luar itu kode "tidak tersedia" menurut standar AIS, atau data rusak."""
+    f = _angka(v)
+    return None if f is None or not 0 <= f < batas else f
 
 
 def _teks_mmsi(mmsi) -> str:
@@ -101,43 +62,6 @@ def _teks_mmsi(mmsi) -> str:
         return str(int(mmsi))
     teks = str(mmsi).strip()
     return teks[:-2] if teks.endswith(".0") and teks[:-2].isdigit() else teks
-
-
-def urai_posisi(pesan: dict) -> dict | None:
-    """Satu pesan aisstream -> baris posisi, atau None bila bukan laporan posisi yang valid.
-
-    Nilai "tidak tersedia" menurut standar AIS (SOG 102,3; COG 360; lat 91; lon 181) diubah
-    menjadi None agar tidak merusak peta.
-    """
-    tipe = pesan.get("MessageType")
-    if tipe not in TIPE_PESAN:
-        return None
-    meta = pesan.get("MetaData") or {}
-    isi = (pesan.get("Message") or {}).get(tipe) or {}
-    mmsi = _teks_mmsi(meta.get("MMSI") or isi.get("UserID"))
-    if not mmsi:
-        return None
-    # Pesan bisa membawa "Latitude": null; saat itu pakai koordinat dari MetaData.
-    lat = _angka(isi.get("Latitude"), _angka(meta.get("latitude")))
-    lon = _angka(isi.get("Longitude"), _angka(meta.get("longitude")))
-    if lat is None or lon is None or abs(lat) > 90 or abs(lon) > 180:
-        return None
-    if lat == 0 and lon == 0:  # "Null Island": transponder belum dapat GPS, bukan posisi sungguhan
-        return None
-    sog = _angka(isi.get("Sog"))
-    cog = _angka(isi.get("Cog"))
-    status = _angka(isi.get("NavigationalStatus")) if tipe == "PositionReport" else None
-    return {
-        "mmsi": mmsi,
-        "nama_ais": str(meta.get("ShipName") or "").replace("@", "").strip(),
-        "lat": lat,
-        "lon": lon,
-        # Di luar rentang standar (SOG 0-102,2; COG 0-359,9; status 0-15) = data rusak, bukan nilai.
-        "sog_knot": None if sog is None or not 0 <= sog < 102.3 else sog,
-        "cog": None if cog is None or not 0 <= cog < 360 else cog,
-        "status_nav": _status_nav(status),
-        "waktu_pesan": _waktu_meta(meta),
-    }
 
 
 def _status_nav(status: float | None) -> str:
@@ -165,80 +89,67 @@ def pilih_mmsi(mmsi: list[str], maks: int = MAKS_MMSI) -> list[str]:
     return hasil
 
 
-def dengarkan(api_key: str, mmsi_target: list[str] | set[str], durasi: int = DURASI_DEFAULT,
-              maks_pesan: int = 400_000) -> tuple[pd.DataFrame, int, int]:
-    """Dengarkan aisstream selama ``durasi`` detik untuk MMSI dalam ``mmsi_target`` (maksimum 200, sisanya diabaikan).
+def url_mmsi(mmsi: list[str], umur_maks: str = "24h") -> list[str]:
+    """Alamat permintaan untuk daftar MMSI, 10 per permintaan. ``umur_maks`` berlaku untuk kapal diam maupun melaju."""
+    daftar = pilih_mmsi(mmsi)
+    return [
+        f"{URL_API}?mmsi={','.join(daftar[i:i + MMSI_PER_PERMINTAAN])}&max_age={umur_maks}&max_age_moving={umur_maks}"
+        for i in range(0, len(daftar), MMSI_PER_PERMINTAAN)
+    ]
 
-    Mengembalikan (DataFrame kapal target yang terdengar, jumlah pesan diterima, jumlah MMSI unik terdengar).
+
+def urai_fitur(fitur: dict) -> dict | None:
+    """Satu fitur GeoJSON -> baris posisi, atau None bila posisinya tidak masuk akal.
+
+    API sudah membuang nilai "tidak tersedia" (SOG 102,3; COG 360), tetapi tetap diperiksa supaya satu nilai
+    rusak tidak merusak peta.
     """
-    try:
-        from websockets.exceptions import WebSocketException
-        from websockets.sync.client import connect
-    except ImportError as exc:  # pragma: no cover
-        raise AisError("Paket 'websockets' belum terpasang.") from exc
-
-    # Himpunan tidak punya urutan; diurutkan dulu supaya 200 MMSI yang terpilih (batas server)
-    # selalu sama, bukan bergantung pada urutan hash yang acak tiap proses.
-    daftar = pilih_mmsi(sorted(mmsi_target, key=str) if isinstance(mmsi_target, (set, frozenset)) else list(mmsi_target))
-    if not daftar:
-        raise AisError("Tidak ada MMSI valid (9 digit) untuk dipantau.")
-    target = set(daftar)
-    posisi: dict[str, dict] = {}
-    terdengar: set[str] = set()
-    jumlah = 0
-    batas = time.monotonic() + durasi
-    try:
-        with connect(URL_STREAM, compression="deflate", open_timeout=15, close_timeout=3) as ws:
-            ws.send(json.dumps(pesan_langganan(api_key, mmsi=daftar)))
-            while True:
-                sisa = batas - time.monotonic()
-                if sisa <= 0 or jumlah >= maks_pesan:
-                    break
-                try:
-                    mentah = ws.recv(timeout=min(sisa, 5))
-                except TimeoutError:
-                    continue
-                try:
-                    pesan = json.loads(mentah)
-                except json.JSONDecodeError:
-                    continue
-                # JSON yang sah tetapi bukan objek ("[]", "null", "\"ok\"") dulu mematikan sesi
-                # dengan AttributeError di pesan.get; lewati seperti pesan rusak lainnya.
-                if not isinstance(pesan, dict):
-                    continue
-                if "error" in pesan and "MessageType" not in pesan:
-                    raise AisError(f"aisstream.io menolak: {pesan['error']}")
-                if pesan.get("MessageType") == "SubscriptionConfirmation":
-                    continue
-                jumlah += 1
-                mmsi = _mmsi_pesan(pesan)
-                if not mmsi:
-                    continue
-                terdengar.add(mmsi)
-                if mmsi not in target:
-                    continue
-                baris = urai_posisi(pesan)
-                if baris:
-                    posisi[mmsi] = baris
-    except AisError:
-        raise
-    except (WebSocketException, OSError, TimeoutError) as exc:
-        if jumlah == 0:
-            raise AisError(
-                f"Koneksi ke aisstream.io ditutup ({type(exc).__name__}: {exc}). Server memutus koneksi tanpa pesan "
-                "persis seperti ini bila kunci API salah; periksa kembali kunci di Secrets (bagian [aisstream], "
-                "api_key) atau buat kunci baru di aisstream.io. Penyebab lain: sudah ada 3 koneksi aktif untuk akun yang sama."
-            ) from exc
-    # jumlah == 0 itu normal bila tidak ada kapal target yang memancar selama rentang ini;
-    # pemanggil cukup menampilkan 0.
-    return ke_dataframe(posisi), jumlah, len(terdengar)
+    if not isinstance(fitur, dict):
+        return None
+    p = fitur.get("properties") or {}
+    titik = (fitur.get("geometry") or {}).get("coordinates") or []
+    mmsi = _teks_mmsi(p.get("mmsi"))
+    if not mmsi or len(titik) < 2:
+        return None
+    lon, lat = _angka(titik[0]), _angka(titik[1])
+    if lat is None or lon is None or abs(lat) > 90 or abs(lon) > 180:
+        return None
+    if lat == 0 and lon == 0:  # "Null Island": transponder belum dapat GPS, bukan posisi sungguhan
+        return None
+    waktu = p.get("position_at")
+    return {
+        "mmsi": mmsi,
+        "nama_ais": str(p.get("name") or "").replace("@", "").strip(),
+        "lat": lat,
+        "lon": lon,
+        "sog_knot": _rentang(p.get("sog"), 102.3),
+        "cog": _rentang(p.get("cog"), 360),
+        "status_nav": _status_nav(_angka(p.get("nav_status"))),
+        "waktu_pesan": waktu if isinstance(waktu, str) else None,
+    }
 
 
-def ke_dataframe(posisi: dict[str, dict]) -> pd.DataFrame:
-    if not posisi:
+def baca_jawaban(jawaban: dict, mmsi_target: list[str]) -> tuple[pd.DataFrame, int]:
+    """Jawaban browser -> (DataFrame kapal target, jumlah permintaan yang gagal).
+
+    Sebagian permintaan boleh gagal (misalnya kena batas per menit); kalau semuanya gagal, AisError.
+    """
+    fitur, galat = jawaban.get("fitur") or [], jawaban.get("galat") or []
+    if galat and not fitur and len(galat) >= len(url_mmsi(mmsi_target)):
+        if "HTTP 429" in galat:
+            raise AisError(f"Batas {NAMA_SUMBER} tercapai (200 kapal per menit). Tunggu semenit, lalu coba lagi.")
+        raise AisError(f"Tidak bisa mengambil data {NAMA_SUMBER} ({galat[0]}).")
+    target = set(pilih_mmsi(mmsi_target))
+    return ke_dataframe([b for b in map(urai_fitur, fitur) if b and b["mmsi"] in target]), len(galat)
+
+
+def ke_dataframe(baris: list[dict]) -> pd.DataFrame:
+    """Satu baris per kapal; MMSI yang muncul dua kali memakai laporan terbaru."""
+    if not baris:
         return pd.DataFrame(columns=KOLOM)
-    df = pd.DataFrame(list(posisi.values()), columns=KOLOM)
+    df = pd.DataFrame(baris, columns=KOLOM)
     df["waktu_pesan"] = pd.to_datetime(df["waktu_pesan"], utc=True, errors="coerce")
+    df = df.sort_values("waktu_pesan", kind="mergesort", na_position="first").drop_duplicates("mmsi", keep="last")
     return df.sort_values("mmsi").reset_index(drop=True)
 
 

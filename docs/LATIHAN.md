@@ -75,5 +75,5 @@ perbedaannya dan apa yang terjadi bila keduanya ditukar (petunjuk: graf networkx
 **5.3 Ekspor GraphML.** Tambahkan tombol di tab Data & Sources untuk mengunduh subgraf yang sedang tampil sebagai
 GraphML (`nx.write_graphml`) agar bisa dibuka di Gephi.
 
-**5.4 Live AIS yang tahan banting.** `ais.dengarkan()` memblokir selama 30–90 detik. Pindahkan ke thread latar dengan
-hasil disimpan di `st.session_state`, dan tampilkan indikator kemajuan per 5 detik.
+**5.4 Live AIS lebih dari 200 kapal.** Satu pencarian dibatasi 200 MMSI per menit. Buat pencarian bertahap yang menanyakan
+200 kapal berikutnya setelah jeda semenit, dengan hasil digabung di `st.session_state`, dan tampilkan kemajuannya.

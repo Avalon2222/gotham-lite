@@ -63,7 +63,7 @@ Langkah yang sama juga tampil di aplikasi, di expander **🚀 Mulai dari sini** 
 |---|---|
 | 🕸️ Explorer | Cari nama/alias/IMO/MMSI atau pilih kasus siap pakai (armada bayangan Iran, kapal Chong Chon Gang, jaringan Prigozhin, Al-Jamal, Rotenberg, Usmanov). Graf Cytoscape dengan warna per tipe (orang, perusahaan, organisasi, kapal, pesawat) dan terang/redup untuk tersanksi/tidak. Klik simpul = panel detail (alias, negara, program sanksi, sumber, IMO/MMSI, tautan OpenSanctions); klik dua kali = perluas tetangga; Delete = sembunyikan; angka `(+n)` = tetangga yang belum tampil |
 | 🔗 Connections | Dua entitas → sampai tiga jalur terpendek (panjang maksimum bisa diatur), digambar sebagai graf dan dibacakan sebagai kalimat per langkah; pasangan contoh: Putin ↔ Sechin, Prigozhin ↔ Kim Jong-un, Al-Jamal ↔ Khamenei |
-| 🚢 Shadow fleet | 2.041 kapal tersanksi: bendera, jenis, otoritas pendaftar, tahun pembuatan, porsi tanker dan bendera kemudahan, umur median; tabel dengan filter dan pencarian; rantai kepemilikan sebuah kapal sampai empat lapis; **Live AIS**: pilih kelompok kapal (Rusia, Iran, Korea Utara, tanker, bendera kemudahan, ...), kirim sampai 200 MMSI ke aisstream.io, dan tampilkan yang sedang memancar di peta |
+| 🚢 Shadow fleet | 2.041 kapal tersanksi: bendera, jenis, otoritas pendaftar, tahun pembuatan, porsi tanker dan bendera kemudahan, umur median; tabel dengan filter dan pencarian; rantai kepemilikan sebuah kapal sampai empat lapis; **Live AIS**: pilih kelompok kapal (Rusia, Iran, Korea Utara, tanker, bendera kemudahan, ...), tanyakan posisi terakhir sampai 200 MMSI ke Open Waters AIS, dan tampilkan yang masih memancar di peta |
 | 📊 Network stats | Entitas per tipe dan status, jenis relasi, distribusi derajat, komponen terhubung terbesar, hub per tipe, "tidak dalam daftar tetapi dekat" (entitas tak tersanksi dengan tetangga tersanksi terbanyak), negara dan program sanksi |
 | 📋 Data & Sources | Sumber, cara pemangkasan, keterbatasan, tabel dataset sumber dengan tautan, tombol download simpul/relasi/kapal |
 | 🧭 How it works | Diagram alur data, peran setiap modul, penjelasan skema FollowTheMoney dan alasan memakai Cytoscape |
@@ -99,13 +99,8 @@ streamlit run app.py
 Buka `http://localhost:8501`. Aplikasi membaca snapshot di `data/` (±10 MB) sehingga berjalan tanpa internet; memuat graf
 pertama kali memerlukan ±3 detik. Jalankan pengujian dengan `python -m pytest tests/ -v` (34 tes, tanpa internet).
 
-**Live AIS (opsional).** Daftar gratis di [aisstream.io](https://aisstream.io), lalu simpan kuncinya di
-`.streamlit/secrets.toml` (lokal) atau menu *Secrets* Streamlit Cloud:
-
-```toml
-[aisstream]
-api_key = "kunci-kamu"
-```
+**Live AIS.** Tidak perlu kunci: browser menanyakan posisi terakhir kapal ke [Open Waters AIS](https://openwaters.io/ais/),
+yang gratis untuk penggunaan non-komersial.
 
 **Memperbarui data.** `python scripts/bangun_data.py` mengunduh koleksi *default* OpenSanctions (±2,5 GB) dan membangun
 ulang `data/` dalam ±3 menit. GitHub Actions menjalankannya otomatis setiap tanggal 1.
@@ -119,7 +114,7 @@ flowchart LR
     C --> D[src/muat_data.py<br/>pandas + kamus label]
     D --> E[src/graf.py<br/>networkx: ego, perluas,<br/>jalur, rantai, statistik]
     E --> F[app.py<br/>Streamlit + Cytoscape + Plotly]
-    G[aisstream.io<br/>WebSocket AIS] --> H[src/ais.py<br/>saring MMSI tersanksi] --> F
+    G[Open Waters AIS<br/>posisi terakhir per MMSI] --> H[src/ais_browser.py<br/>browser menanyakan MMSI tersanksi] --> F
 ```
 
 | Modul | Yang dilakukan |
@@ -127,7 +122,8 @@ flowchart LR
 | `scripts/bangun_data.py` | Membaca 2,5 GB JSON Lines secara streaming dalam dua lintasan: (1) kumpulkan id entitas bertopik sanksi dan semua relasi, (2) tulis simpul yang dibutuhkan. Relasi dari register perusahaan hanya disimpan bila menyentuh orang/kapal tersanksi, maksimum 60 tetangga luar per benih |
 | `src/muat_data.py` | Baca CSV dengan tipe yang benar; kamus tipe entitas, jenis relasi, nama negara, bendera kemudahan |
 | `src/graf.py` | `MultiDiGraph` networkx; pencarian berperingkat; ego-graf BFS dengan prioritas; perluasan; elemen Cytoscape; jalur terpendek (Yen); rantai pemilik kapal (DFS); paparan; statistik jaringan |
-| `src/ais.py` | Klien WebSocket aisstream.io, pengurai pesan posisi, pencocokan MMSI |
+| `src/ais.py` | Alamat permintaan Open Waters AIS, pengurai posisi, pencocokan MMSI |
+| `src/ais_browser.py` | Jembatan ke komponen `src/ambil_ais/`: browser pengunjung yang mengambil data |
 | `app.py` | Sidebar, enam tab, komponen `st-link-analysis` dengan callback klik/expand/remove, grafik Plotly, learning mode |
 | `tests/` | 34 tes pytest: graf buatan kecil untuk setiap fungsi, pengujian skrip pembangun end-to-end, dan konsistensi snapshot asli |
 
@@ -143,7 +139,7 @@ gotham-lite/
 ├── src/
 │   ├── muat_data.py           # pemuatan data + kamus label
 │   ├── graf.py                # inti analisis keterkaitan (networkx)
-│   └── ais.py                 # klien aisstream.io
+│   └── ais.py                 # posisi terakhir dari Open Waters AIS
 ├── scripts/bangun_data.py     # pembangun snapshot dari OpenSanctions
 ├── data/                      # simpul.csv.gz, relasi.csv.gz, kapal_tersanksi.csv, dataset.csv, META.json
 ├── tests/                     # pytest
@@ -158,7 +154,7 @@ gotham-lite/
   penyaringan nama.
 - Pemangkasan 60 tetangga per benih membuat hub besar tampak lebih kecil dari aslinya.
 - `UnknownLink` berarti sumber menyebut keterkaitan tanpa jenis yang jelas.
-- Cakupan penerima aisstream tidak merata; kapal yang mematikan AIS tidak akan terdengar.
+- Cakupan penerima sukarelawan tidak merata; kapal yang mematikan AIS tidak akan terdengar.
 
 ## Rencana berikutnya
 
@@ -398,7 +394,7 @@ Versi BibTeX, kutipan untuk setiap sumber data, dan tombol unduh `.bib` ada di a
 Yang paling penting tetap sumber aslinya. Sebutkan juga:
 
 - [OpenSanctions Default dataset](https://www.opensanctions.org/datasets/default/), OpenSanctions. Lisensi: CC BY-NC 4.0
-- [aisstream.io WebSocket API](https://aisstream.io/documentation), aisstream.io
+- [Open Waters AIS API](https://openwaters.io/api/ais/), Open Water Software
 
 ## 🔢 Format angka ringkas
 

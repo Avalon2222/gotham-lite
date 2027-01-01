@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ambil data AIS</title>
+<script>
+  // Komponen Streamlit tanpa tampilan: browser pengunjung mengambil data AIS, hasilnya dikirim ke Python.
+  // Diambil dari browser supaya batas 20 permintaan per menit dihitung per pengunjung, bukan per server.
+  const kirim = (type, isi) => window.parent.postMessage({ isStreamlitMessage: true, type, ...isi }, "*");
+  const BERSAMAAN = 4;
+  const BATAS_MS = 20000;
+  let nomorTerakhir = null;
+
+  async function ambil(url) {
+    const res = await fetch(url, { signal: AbortSignal.timeout(BATAS_MS) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()).features ?? [];
+  }
+
+  async function jalankan(urls, nomor) {
+    const fitur = [];
+    const galat = [];
+    const antrean = [...urls];
+    const pekerja = async () => {
+      while (antrean.length) {
+        try {
+          fitur.push(...(await ambil(antrean.shift())));
+        } catch (e) {
+          galat.push(e.name === "TimeoutError" ? "tidak ada jawaban" : e.message);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: BERSAMAAN }, pekerja));
+    // permintaan yang lebih baru sudah berjalan: jawaban lama tidak dipakai lagi
+    if (nomor === nomorTerakhir) kirim("streamlit:setComponentValue", { dataType: "json", value: { nomor, fitur, galat } });
+  }
+
+  window.addEventListener("message", (e) => {
+    if (e.data?.type !== "streamlit:render") return;
+    const { urls, nomor } = e.data.args;
+    if (nomor === nomorTerakhir) return; // Streamlit merender ulang tiap filter berubah
+    nomorTerakhir = nomor;
+    jalankan(urls, nomor);
+  });
+  kirim("streamlit:componentReady", { apiVersion: 1 });
+  kirim("streamlit:setFrameHeight", { height: 0 });
+</script>

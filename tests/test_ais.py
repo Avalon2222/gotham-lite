@@ -1,63 +1,103 @@
 import pandas as pd
+import pytest
 
-from src import ais
-
-
-def _pesan(mmsi="351000001", lat=1.2, lon=103.8, sog=12.5, cog=90, tipe="PositionReport", status=0):
-    return {
-        "MessageType": tipe,
-        "MetaData": {"MMSI": int(mmsi), "ShipName": "TANKER ALPHA@@@", "latitude": lat, "longitude": lon,
-                     "time_utc": "2026-11-05 10:00:00.123456789 +0000 UTC"},
-        "Message": {tipe: {"UserID": int(mmsi), "Latitude": lat, "Longitude": lon, "Sog": sog, "Cog": cog,
-                           "TrueHeading": 91, "NavigationalStatus": status}},
-    }
+from src import ais, ais_browser
 
 
-def test_pesan_langganan():
-    p = ais.pesan_langganan("kunci")
-    assert p["APIKey"] == "kunci"
-    assert p["BoundingBoxes"] == [[[-90.0, -180.0], [90.0, 180.0]]]
-    assert "FiltersShipMMSI" not in p
-    assert ais.pesan_langganan("k", mmsi=["1", 2])["FiltersShipMMSI"] == ["1", "2"]
+def _fitur(mmsi=351000001, lat=1.2, lon=103.8, **p):
+    """Fitur seperti jawaban Open Waters AIS; nilai None dihilangkan, sama seperti API aslinya."""
+    isi = {"kind": "vessel", "mmsi": mmsi, "name": "TANKER ALPHA", "sog": 12.5, "cog": 90, "nav_status": 0,
+           "position_at": "2026-11-05T10:00:00Z", **p}
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "properties": {k: v for k, v in isi.items() if v is not None}}
 
 
-def test_urai_posisi_normal():
-    b = ais.urai_posisi(_pesan())
-    assert b["mmsi"] == "351000001"
-    assert b["nama_ais"] == "TANKER ALPHA"
+def test_url_mmsi_sepuluh_per_permintaan():
+    banyak = [str(100000000 + i) for i in range(250)]
+    urls = ais.url_mmsi(banyak, "6h")
+    assert len(urls) == 20  # batas 20 permintaan per menit
+    assert urls[0] == f"{ais.URL_API}?mmsi={','.join(banyak[:10])}&max_age=6h&max_age_moving=6h"
+    assert ais.url_mmsi(["123", "", "351000001.0"]) == [f"{ais.URL_API}?mmsi=351000001&max_age=24h&max_age_moving=24h"]
+    assert ais.url_mmsi([]) == []
+
+
+def test_urai_fitur_normal():
+    b = ais.urai_fitur(_fitur(name="TANKER ALPHA@@@"))
+    assert (b["mmsi"], b["nama_ais"]) == ("351000001", "TANKER ALPHA")
     assert (b["lat"], b["lon"], b["sog_knot"], b["cog"]) == (1.2, 103.8, 12.5, 90)
     assert b["status_nav"] == "berlayar dengan mesin"
-    assert b["waktu_pesan"] == pd.Timestamp("2026-11-05 10:00:00", tz="UTC")
 
 
-def test_urai_posisi_nilai_tidak_tersedia():
-    b = ais.urai_posisi(_pesan(sog=102.3, cog=360, status=15))
-    assert b["sog_knot"] is None and b["cog"] is None and b["status_nav"] == "tidak ditentukan"
-    assert ais.urai_posisi(_pesan(lat=91)) is None
-    assert ais.urai_posisi({"MessageType": "ShipStaticData", "MetaData": {"MMSI": 1}}) is None
-    assert ais.urai_posisi({"MessageType": "PositionReport", "MetaData": {}}) is None
-    kelas_b = ais.urai_posisi(_pesan(tipe="StandardClassBPositionReport"))
-    assert kelas_b["status_nav"] == ""
+def test_urai_fitur_nilai_kosong_atau_di_luar_rentang():
+    b = ais.urai_fitur(_fitur(name=None, sog=None, cog=None, nav_status=None, position_at=None))
+    assert (b["nama_ais"], b["sog_knot"], b["cog"], b["status_nav"], b["waktu_pesan"]) == ("", None, None, "", None)
+    b = ais.urai_fitur(_fitur(sog=102.3, cog=360, nav_status=float("inf")))
+    assert b["sog_knot"] is None and b["cog"] is None and b["status_nav"] == ""
+    b = ais.urai_fitur(_fitur(sog=-1, cog=-5, nav_status=99))
+    assert b["sog_knot"] is None and b["cog"] is None and b["status_nav"] == ""
+    assert ais.urai_fitur(_fitur(nav_status=14))["status_nav"] == "kode 14"
 
 
-def test_ke_dataframe_dan_gabung():
-    kosong = ais.ke_dataframe({})
-    assert kosong.empty and list(kosong.columns) == ais.KOLOM
-    df = ais.ke_dataframe({"351000001": ais.urai_posisi(_pesan())})
+@pytest.mark.parametrize("rusak", [
+    _fitur(lat=91), _fitur(lon=181), _fitur(lat=0, lon=0), _fitur(lat=None), _fitur(mmsi=None),
+    {"type": "Feature", "geometry": None, "properties": {"mmsi": 1}}, {}, None, "teks",
+])
+def test_urai_fitur_yang_tidak_dipakai(rusak):
+    assert ais.urai_fitur(rusak) is None
+
+
+def test_baca_jawaban_hanya_kapal_target_laporan_terbaru():
+    jawaban = {"nomor": 1, "galat": [], "fitur": [
+        _fitur(lat=1.5, position_at="2026-11-05T10:05:00Z"), _fitur(lat=1.0), _fitur(mmsi=999000009), _fitur(lat=95)]}
+    df, gagal = ais.baca_jawaban(jawaban, ["351000001", "538000002"])
+    assert gagal == 0 and list(df.columns) == ais.KOLOM
+    assert list(df["mmsi"]) == ["351000001"] and df.loc[0, "lat"] == 1.5
+    assert df.loc[0, "waktu_pesan"] == pd.Timestamp("2026-11-05 10:05", tz="UTC")
+
+
+def test_baca_jawaban_tanpa_kapal_bukan_kesalahan():
+    df, gagal = ais.baca_jawaban({"fitur": [], "galat": []}, ["351000001"])
+    assert df.empty and list(df.columns) == ais.KOLOM and gagal == 0
+
+
+def test_baca_jawaban_gagal_sebagian_dan_gagal_total():
+    target = [str(351000000 + i) for i in range(20)]  # dua permintaan
+    df, gagal = ais.baca_jawaban({"fitur": [_fitur()], "galat": ["HTTP 429"]}, target)
+    assert len(df) == 1 and gagal == 1
+    # permintaan yang berhasil memang tidak menemukan kapal: bukan gagal total
+    assert ais.baca_jawaban({"fitur": [], "galat": ["HTTP 429"]}, target)[1] == 1
+    with pytest.raises(ais.AisError, match="Tunggu semenit"):
+        ais.baca_jawaban({"fitur": [], "galat": ["HTTP 429", "HTTP 429"]}, target)
+    with pytest.raises(ais.AisError, match="Failed to fetch"):
+        ais.baca_jawaban({"fitur": [], "galat": ["Failed to fetch"] * 2}, target)
+
+
+def test_jawaban_browser_hanya_untuk_nomor_yang_diminta(monkeypatch):
+    jawaban = {"nomor": 1, "fitur": [], "galat": []}
+    monkeypatch.setattr(ais_browser, "_komponen", lambda **kw: jawaban)
+    assert ais_browser.ambil(["u"], 1) == jawaban
+    assert ais_browser.ambil(["u"], 2) is None
+
+
+def _posisi():
+    return ais.ke_dataframe([ais.urai_fitur(_fitur())])
+
+
+def test_gabung_dengan_kapal():
     kapal = pd.DataFrame([{"id": "V1", "mmsi": "351000001", "nama": "Tanker Alpha", "bendera": "pa", "imo": "9000001",
                            "program": "EU-RUS", "jenis_kapal": "Crude Oil Tanker"},
                           {"id": "V2", "mmsi": "", "nama": "Tanpa MMSI", "bendera": "", "imo": "", "program": "",
                            "jenis_kapal": ""}])
-    gabung = ais.gabung_dengan_kapal(df, kapal)
+    gabung = ais.gabung_dengan_kapal(_posisi(), kapal)
     assert gabung.loc[0, "nama"] == "Tanker Alpha" and gabung.loc[0, "bendera"] == "pa"
-    assert ais.gabung_dengan_kapal(kosong, kapal).empty
+    assert ais.gabung_dengan_kapal(ais.ke_dataframe([]), kapal).empty
 
 
-def test_ambil_api_key(monkeypatch):
-    monkeypatch.setenv("AISSTREAM_API_KEY", "  abc ")
-    assert ais.ambil_api_key() == "abc"
-    monkeypatch.setenv("AISSTREAM_API_KEY", "")
-    assert ais.ambil_api_key() is None
+@pytest.mark.parametrize("mmsi", [" 351000001 ", "351000001.0"])
+def test_gabung_mmsi_kapal_berspasi_atau_desimal(mmsi):
+    kapal = pd.DataFrame([{"id": "V1", "mmsi": mmsi, "nama": "Tanker Alpha", "bendera": "pa", "imo": "", "program": "",
+                           "jenis_kapal": ""}])
+    assert ais.gabung_dengan_kapal(_posisi(), kapal).loc[0, "nama"] == "Tanker Alpha"
 
 
 def test_pilih_mmsi():
@@ -74,41 +114,13 @@ def test_angka_aman():
     assert ais._angka(float("nan"), 0) == 0
 
 
-def test_waktu_meta():
-    assert ais._waktu_meta({"time_utc": "2026-11-05 08:00:01.5 +0000 UTC"}) == pd.Timestamp("2026-11-05 08:00:01", tz="UTC")
-    assert ais._waktu_meta({}) is None
-    assert ais._waktu_meta({"time_utc": "rusak"}) is None
-
-
-def test_sekarang_utc_punya_zona():
-    assert ais.sekarang_utc().utcoffset().total_seconds() == 0
-
-
-def test_urai_posisi_buang_null_island():
-    assert ais.urai_posisi(_pesan(lat=0, lon=0)) is None
-    assert ais.urai_posisi(_pesan(lat=0, lon=103.8)) is not None   # khatulistiwa tetap valid
-
-
-def test_urai_posisi_koordinat_null_pakai_metadata():
-    p = _pesan(lat=-6.1, lon=106.8)
-    p["Message"]["PositionReport"]["Latitude"] = None
-    p["Message"]["PositionReport"]["Longitude"] = None
-    b = ais.urai_posisi(p)
-    assert b is not None
-    assert (b["lat"], b["lon"]) == (-6.1, 106.8)
-
-
 def test_pilih_mmsi_float_dan_maks_nol():
     assert ais.pilih_mmsi(["273126430.0", 572469210.0, "273126430"]) == ["273126430", "572469210"]
     assert ais.pilih_mmsi(["273126430"], maks=0) == []
 
 
-def test_urai_posisi_nilai_di_luar_rentang():
-    baris = ais.urai_posisi(_pesan(sog=-1, cog=-5, status=float("inf")))
-    assert baris["sog_knot"] is None and baris["cog"] is None
-    assert baris["status_nav"] == ""
-    assert ais.urai_posisi(_pesan(status=99))["status_nav"] == ""
-    assert ais.urai_posisi(_pesan(status=14))["status_nav"] == "kode 14"
+def test_sekarang_utc_punya_zona():
+    assert ais.sekarang_utc().utcoffset().total_seconds() == 0
 
 
 def test_teks_hover_kecepatan_kosong_bukan_nol():
@@ -124,27 +136,3 @@ def test_teks_hover_tanpa_imo_status_dan_nama_daftar():
     baris = pd.Series({"nama": float("nan"), "nama_ais": "GHOST", "bendera": float("nan"), "imo": float("nan"),
                        "mmsi": "273000002", "status_nav": "", "sog_knot": 12.345})
     assert ais.teks_hover(baris).split("<br>") == ["GHOST", "MMSI 273000002", "12.3 knot"]
-
-
-def test_mmsi_float_dirapikan_supaya_cocok_dengan_target():
-    p = _pesan()
-    p["MetaData"]["MMSI"] = 351000001.0
-    assert ais._mmsi_pesan(p) == "351000001"
-    assert ais.urai_posisi(p)["mmsi"] == "351000001"
-    p["MetaData"]["MMSI"] = "351000001.0"
-    assert ais.urai_posisi(p)["mmsi"] == "351000001"
-
-
-def test_gabung_mmsi_kapal_berspasi_atau_desimal():
-    df = ais.ke_dataframe({"351000001": ais.urai_posisi(_pesan())})
-    kolom = {"bendera": "pa", "imo": "", "program": "", "jenis_kapal": ""}
-    for mmsi in [" 351000001 ", "351000001.0"]:
-        kapal = pd.DataFrame([{"id": "V1", "mmsi": mmsi, "nama": "Tanker Alpha", **kolom}])
-        assert ais.gabung_dengan_kapal(df, kapal).loc[0, "nama"] == "Tanker Alpha"
-
-
-def test_pesan_langganan_mmsi_dirapikan():
-    p = ais.pesan_langganan("k", mmsi=[351000001.0, " 351000002 ", "351000001.0", "", None])
-    assert p["FiltersShipMMSI"] == ["351000001", "351000002"]
-    # Daftar yang hanya berisi nilai kosong tidak membuat server menyaring "semua kapal tanpa MMSI".
-    assert "FiltersShipMMSI" not in ais.pesan_langganan("k", mmsi=["", None])
