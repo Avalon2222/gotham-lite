@@ -1,8 +1,8 @@
-streamlit==1.68.0
+streamlit==1.69.0
 st-link-analysis==0.4.0
 pandas==3.1.2
-numpy==2.5.5
-plotly==7.2.0
+numpy==2.6.0
+plotly==7.3.0
 networkx==3.7
 requests==2.34.2
 pytest==9.2.0
