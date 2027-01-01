@@ -17,7 +17,7 @@ Setiap bagian diberi komentar "APA" dan "MENGAPA". Penjelasan istilah ada di doc
 from __future__ import annotations
 
 import base64
-import os
+from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
@@ -26,7 +26,7 @@ import streamlit as st
 from st_link_analysis import EdgeStyle, Event, NodeStyle, st_link_analysis
 
 from src import (
-    ais, aksesibel, cuplikan, dua_periode, ekspor_excel, glosarium, graf, kamus_data, kesegaran, klasemen,
+    ais, ais_browser, aksesibel, cuplikan, dua_periode, ekspor_excel, glosarium, graf, kamus_data, kesegaran, klasemen,
     konsentrasi, laporan, muat_data, mulai_cepat, paket_data, panduan, pencarian, penyaring, sebaran, sitasi,
     tabel_silang, tautan, tren_periode,
 )
@@ -36,14 +36,6 @@ from src.muat_data import LABEL_TIPE, WARNA_RELASI, WARNA_TIPE, label_relasi, la
 # 0. KONFIGURASI HALAMAN
 # ----------------------------------------------------------------------------
 st.set_page_config(page_title="Gotham Lite", page_icon="🕸️", layout="wide")
-
-# Kunci API aisstream.io (opsional, hanya untuk tab Live AIS) dibaca dari st.secrets atau env.
-try:
-    _kunci = st.secrets.get("aisstream", {}).get("api_key")
-    if _kunci:
-        os.environ["AISSTREAM_API_KEY"] = str(_kunci).strip()  # selalu ikuti Secrets terbaru, bukan nilai lama
-except Exception:  # tidak ada berkas secrets
-    pass
 
 TEMPLATE = "plotly_dark"
 EMAS = "#fbbf24"
@@ -757,7 +749,6 @@ with tab_kapal:
                 st.toast("Dimuat ke tab Explorer.")
 
     st.markdown("#### 📡 Live AIS: kapal tersanksi mana yang sedang memancar?")
-    kunci_ais = ais.ambil_api_key()
     kapal_mmsi = kapal_s[kapal_s["mmsi"].str.fullmatch(r"\d{9}")]
     KELOMPOK_AIS = {
         "Paling banyak relasi di graf": kapal_mmsi.sort_values("jumlah_relasi", ascending=False),
@@ -768,45 +759,49 @@ with tab_kapal:
         "Tanker": kapal_mmsi[kapal_mmsi["jenis_kapal"].str.contains("Tanker", case=False)],
         "Terbaru masuk daftar": kapal_mmsi.sort_values("pertama_terlihat", ascending=False),
     }
-    with st.expander("Dengarkan siaran AIS (perlu kunci aisstream.io gratis)", expanded=bool(kunci_ais)):
+    with st.expander("Cari posisi terakhir kapal tersanksi", expanded=True):
         st.markdown(
-            "AIS adalah sinyal identitas dan posisi yang wajib dipancarkan kapal besar. Dengan kunci gratis dari "
-            "[aisstream.io](https://aisstream.io), aplikasi meminta server mengirim hanya pesan dari MMSI kapal tersanksi "
-            f"(batas server **{ais.MAKS_MMSI} MMSI per sesi**, dari {angka(len(kapal_mmsi))} kapal tersanksi yang punya MMSI), "
-            "lalu mendengarkan beberapa puluh detik. Kapal yang mematikan AIS (praktik umum armada bayangan) tidak akan "
-            "terdengar, dan itu sendiri sebuah temuan."
+            "AIS adalah sinyal identitas dan posisi yang wajib dipancarkan kapal besar. Browser kamu menanyakan posisi terakhir "
+            "kapal-kapal tersanksi ke [Open Waters AIS](https://openwaters.io/ais/), tanpa kunci "
+            f"(paling banyak **{ais.MAKS_MMSI} kapal per menit**, dari {angka(len(kapal_mmsi))} kapal tersanksi yang punya MMSI). "
+            "Kapal yang mematikan AIS (praktik umum armada bayangan) tidak akan muncul, dan itu sendiri sebuah temuan."
         )
-        if not kunci_ais:
-            kunci_manual = st.text_input("Kunci API aisstream.io", type="password",
-                                         help="Di Streamlit Cloud, isi Secrets: [aisstream]\napi_key = \"...\"")
-            if kunci_manual.strip():
-                os.environ["AISSTREAM_API_KEY"] = kunci_manual.strip()
-                kunci_ais = kunci_manual.strip()
         ka1, ka2 = st.columns([2, 1])
         nama_kelompok = ka1.selectbox("Kelompok kapal yang dipantau", list(KELOMPOK_AIS))
-        durasi = ka2.slider("Lama mendengarkan (detik)", 15, 90, 30, 5)
+        umur = ka2.select_slider("Laporan paling lama", list(ais.UMUR_LAPORAN), value="24 jam")
         kelompok = KELOMPOK_AIS[nama_kelompok]
         daftar_mmsi = ais.pilih_mmsi(kelompok["mmsi"].tolist())
-        st.caption(f"{len(daftar_mmsi)} MMSI dikirim ke server" +
-                   (f" (dari {angka(len(kelompok))} kapal di kelompok ini; sisanya di luar batas sesi)." if len(kelompok) > len(daftar_mmsi) else "."))
-        if st.button("📡 Dengarkan sekarang", type="primary", disabled=not kunci_ais or not daftar_mmsi):
-            with st.spinner(f"Mendengarkan aisstream.io selama {durasi} detik..."):
-                try:
-                    df_pos, n_pesan, n_kapal = ais.dengarkan(kunci_ais, daftar_mmsi, durasi)
-                    ss["ais_hasil"] = (ais.gabung_dengan_kapal(df_pos, kapal_s), n_pesan, n_kapal, ais.sekarang_utc(),
-                                       nama_kelompok, len(daftar_mmsi))
-                except ais.AisError as exc:
-                    st.error(str(exc))
+        st.caption(f"{len(daftar_mmsi)} MMSI ditanyakan" +
+                   (f" (dari {angka(len(kelompok))} kapal di kelompok ini; sisanya di luar batas)." if len(kelompok) > len(daftar_mmsi) else "."))
+        if st.button("📡 Cari posisi sekarang", type="primary", disabled=not daftar_mmsi):
+            # Permintaan disimpan supaya mengganti kelompok sesudahnya tidak mengubah pencarian yang sedang berjalan.
+            ss["ais_minta"] = (ss.get("ais_minta", (0,))[0] + 1, daftar_mmsi, umur, nama_kelompok)
+        if "ais_minta" in ss:
+            nomor, mmsi_minta, umur_minta, kel_minta = ss["ais_minta"]
+            jawaban = ais_browser.ambil(ais.url_mmsi(mmsi_minta, ais.UMUR_LAPORAN[umur_minta]), nomor)
+            if ss.get("ais_diolah") != nomor:
+                if jawaban is None:
+                    st.info(f"Menanyakan posisi {len(mmsi_minta)} kapal ke {ais.NAMA_SUMBER}...")
+                else:
+                    ss["ais_diolah"] = nomor
+                    try:
+                        df_pos, n_gagal = ais.baca_jawaban(jawaban, mmsi_minta)
+                        ss["ais_hasil"] = (ais.gabung_dengan_kapal(df_pos, kapal_s), n_gagal, ais.sekarang_utc(),
+                                           kel_minta, len(mmsi_minta), umur_minta)
+                    except ais.AisError as exc:
+                        st.error(str(exc))
         if "ais_hasil" in ss:
-            df_pos, n_pesan, n_kapal, waktu, kel_hasil, n_dipantau = ss["ais_hasil"]
+            df_pos, n_gagal, waktu, kel_hasil, n_dipantau, umur_hasil = ss["ais_hasil"]
             a1, a2, a3 = st.columns(3)
             a1.metric("MMSI dipantau", angka(n_dipantau), help=kel_hasil)
-            a2.metric("Pesan diterima", angka(n_pesan))
+            a2.metric("Laporan paling lama", umur_hasil)
             a3.metric("Kapal tersanksi terdengar", angka(len(df_pos)))
+            if n_gagal:
+                st.warning(f"{n_gagal} permintaan gagal, jadi sebagian kapal belum ditanyakan. Tunggu semenit, lalu coba lagi.")
             if df_pos.empty:
-                st.info("Tidak ada kapal dalam kelompok ini yang memancar selama rentang tadi. Coba kelompok lain atau "
-                        "durasi lebih lama; cakupan penerima aisstream terbaik di pesisir Eropa dan Asia Timur, dan banyak "
-                        "kapal tersanksi memang mematikan AIS.")
+                st.info("Tidak ada kapal dalam kelompok ini yang terdengar selama rentang itu. Coba kelompok lain atau rentang "
+                        "yang lebih panjang; penerima sukarelawan tidak ada di semua laut, dan banyak kapal tersanksi memang "
+                        "mematikan AIS.")
             else:
                 fig = go.Figure(go.Scattergeo(
                     lat=df_pos["lat"], lon=df_pos["lon"], mode="markers",
@@ -819,9 +814,10 @@ with tab_kapal:
                                 coastlinecolor="#2b3a55", bgcolor="rgba(0,0,0,0)")
                 fig.update_layout(title=f"Kapal tersanksi yang memancar AIS · {kel_hasil} · {waktu:%d %b %Y %H:%M} UTC")
                 aksesibel.tampilkan_grafik(st, "g6", rapikan(fig, 480), width="stretch")
-                st.dataframe(df_pos[["nama", "nama_ais", "bendera", "imo", "mmsi", "lat", "lon", "sog_knot", "status_nav", "program"]]
+                st.caption("Data: [Open Waters AIS](https://openwaters.io/ais/). Bukan untuk navigasi.")
+                st.dataframe(df_pos[["nama", "nama_ais", "bendera", "imo", "mmsi", "lat", "lon", "sog_knot", "status_nav", "waktu_pesan", "program"]]
                              .rename(columns={"nama": "Nama di daftar", "nama_ais": "Nama di AIS", "bendera": "Bendera",
-                                              "sog_knot": "Kecepatan (knot)", "status_nav": "Status", "program": "Program"}),
+                                              "sog_knot": "Kecepatan (knot)", "status_nav": "Status", "waktu_pesan": "Dilaporkan (UTC)", "program": "Program"}),
                              hide_index=True, width="stretch")
     belajar("armada bayangan dan AIS", """
 "**Armada bayangan**" (shadow fleet) adalah sebutan untuk ratusan tanker tua yang mengangkut minyak Rusia, Iran, dan
@@ -843,10 +839,9 @@ def telusur(n, jejak, terlihat):
 ```
 
 Untuk AIS: setiap kapal punya **MMSI** (identitas radio 9 digit) dan **IMO** (nomor lambung seumur hidup). Daftar sanksi
-mencatat keduanya, sehingga pesan AIS bisa dicocokkan langsung lewat MMSI. aisstream menerima paling banyak 200 MMSI per
-langganan, karena itu kapal dipilih per kelompok. Percobaan pertama berlangganan seluruh dunia tanpa filter dan menyaring
-di sisi klien; server memutus koneksi karena klien tidak sanggup mengikuti ribuan pesan per detik. Kode WebSocket-nya ada
-di `src/ais.py`.
+mencatat keduanya, sehingga posisi AIS bisa dicocokkan langsung lewat MMSI. Open Waters AIS menerima 10 MMSI per permintaan dan
+20 permintaan per menit, karena itu kapal dipilih per kelompok dan dibatasi 200. Yang mengirim permintaannya browser
+pengunjung (`src/ais_browser.py`), supaya batas itu tidak dipakai bersama semua pengunjung aplikasi.
 """)
 
 # ----------------------------------------------------------------------------
@@ -963,7 +958,8 @@ with tab_data:
   resmi (OFAC AS, Uni Eropa, OFSI Inggris, DK PBB, NSDC Ukraina, SECO Swiss, dan lain-lain) ditambah pengayaan dari
   register perusahaan publik (EGRUL Rusia, Companies House, GLEIF, ICIJ Offshore Leaks) dan Wikidata. Data dalam format
   **FollowTheMoney (FtM)**, lisensi **CC BY-NC 4.0** (bebas untuk penggunaan non-komersial dengan atribusi).
-- **[aisstream.io](https://aisstream.io)** (opsional): siaran AIS langsung untuk mencocokkan MMSI kapal tersanksi.
+- **[Open Waters AIS](https://openwaters.io/ais/)**: posisi AIS terakhir, dicocokkan lewat MMSI kapal tersanksi. Gratis untuk
+  penggunaan non-komersial.
 
 #### Cara data dipangkas
 Koleksi *default* berisi ±3,9 juta entitas (2,5 GB). `scripts/bangun_data.py` menyimpan hanya yang relevan untuk
@@ -997,9 +993,9 @@ GitHub Actions membangun ulang snapshot ini setiap awal bulan.
                  hide_index=True, width="stretch", height=420,
                  column_config={"Dataset": st.column_config.LinkColumn("Dataset", display_text=r"\[(.*)\]")})
     d1, d2, d3 = st.columns(3)
-    with open(os.path.join(muat_data.DIR_DATA, "simpul.csv.gz"), "rb") as f:
+    with open(Path(muat_data.DIR_DATA) / "simpul.csv.gz", "rb") as f:
         d1.download_button("⬇️ simpul.csv.gz", f.read(), "simpul.csv.gz", "application/gzip", width="stretch")
-    with open(os.path.join(muat_data.DIR_DATA, "relasi.csv.gz"), "rb") as f:
+    with open(Path(muat_data.DIR_DATA) / "relasi.csv.gz", "rb") as f:
         d2.download_button("⬇️ relasi.csv.gz", f.read(), "relasi.csv.gz", "application/gzip", width="stretch")
     d3.download_button("⬇️ kapal_tersanksi.csv", kapal_cache().to_csv(index=False).encode(), "kapal_tersanksi.csv", "text/csv",
                        width="stretch")
@@ -1428,8 +1424,8 @@ digraph {
   D [label="src/muat_data.py\\npandas + kamus label"];
   E [label="src/graf.py\\nnetworkx: ego, perluas,\\njalur, rantai, statistik"];
   F [label="app.py\\nStreamlit + Cytoscape\\n(st-link-analysis) + Plotly", fillcolor="#3b2f0b", color="#fbbf24"];
-  G [label="aisstream.io\\nWebSocket AIS"];
-  H [label="src/ais.py\\nsaring MMSI tersanksi"];
+  G [label="Open Waters AIS\\nposisi terakhir per MMSI"];
+  H [label="src/ais_browser.py\\nbrowser menanyakan\\nMMSI tersanksi"];
   A -> B -> C -> D -> E -> F;
   G -> H -> F;
 }
@@ -1440,7 +1436,7 @@ digraph {
 | `scripts/bangun_data.py` | Unduh koleksi *default* OpenSanctions, pilih benih bertopik sanksi, saring relasi, tulis CSV ringkas |
 | `src/muat_data.py` | Baca CSV dengan tipe yang benar; kamus tipe entitas, jenis relasi, nama negara, bendera kemudahan |
 | `src/graf.py` | Bangun `MultiDiGraph`, pencarian, ego-graf dengan prioritas, perluasan, jalur terpendek, rantai pemilik kapal, paparan, statistik |
-| `src/ais.py` | Klien WebSocket aisstream.io dan pencocokan MMSI |
+| `src/ais.py` | Permintaan ke Open Waters AIS dan pencocokan MMSI |
 | `app.py` | Sidebar, enam tab, komponen Cytoscape, grafik Plotly, learning mode |
 | `tests/` | Pengujian pytest atas graf buatan kecil dan atas snapshot asli |
 

@@ -201,11 +201,11 @@ posisi, kecepatan, haluan. Tiga identitas kapal yang perlu dibedakan:
 | **MMSI** | 9 digit, identitas radio; berubah bila ganti bendera | pencocokan dengan pesan AIS |
 | Nama / call sign | mudah diganti | petunjuk tambahan |
 
-aisstream.io meneruskan pesan AIS dari ribuan penerima sukarelawan lewat WebSocket. Aplikasi mengirim daftar MMSI kapal
-tersanksi dalam langganan (`FiltersShipMMSI`, maksimum 200 per langganan), lalu menyimpan posisi terakhir per kapal.
-Pelajaran dari percobaan pertama: berlangganan seluruh dunia tanpa filter dan menyaring di sisi klien gagal, karena
-server memutus klien yang tidak sanggup mengikuti ribuan pesan per detik. Kapal yang mematikan AIS (praktik umum armada
-bayangan) tidak akan muncul, dan ketiadaan sinyal itu sendiri informasi.
+Open Waters AIS mengumpulkan pesan AIS dari penerima sukarelawan dan menyimpan posisi terakhir setiap kapal. Aplikasi
+menanyakan kapal tersanksi lewat MMSI, 10 kapal per permintaan (`ais.url_mmsi`), lalu menampilkan yang masih memancar
+dalam rentang yang dipilih. Batasnya 20 permintaan per menit per alamat, jadi permintaannya dikirim browser pengunjung lewat
+komponen Streamlit kecil (`src/ambil_ais/`); kalau server yang mengirim, semua pengunjung berbagi satu jatah. Kapal yang
+mematikan AIS (praktik umum armada bayangan) tidak akan muncul, dan ketiadaan sinyal itu sendiri informasi.
 
 ## 12. Membaca hasil dengan hati-hati
 

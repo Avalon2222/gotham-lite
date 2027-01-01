@@ -73,9 +73,10 @@ Tanggal pembangunan, jumlah simpul dan relasi, rincian per tipe, jumlah benih te
 
 Angka hasil pemangkasan pada snapshot saat ini ada di `META.json`.
 
-## aisstream.io (opsional, tidak disimpan di repo)
+## Open Waters AIS (tidak disimpan di repo)
 
-- **URL:** wss://stream.aisstream.io/v0/stream, kunci API gratis dengan akun GitHub.
-- **Dipakai untuk:** tab Live AIS, berlangganan sampai 200 MMSI kapal tersanksi per sesi (`FiltersShipMMSI`) dan
-  mencatat laporan posisi (PositionReport, StandardClassBPositionReport) selama beberapa puluh detik. Tidak ada data AIS
-  yang disimpan di repo.
+- **URL:** https://ais.openwaters.io/v1/vessels, tanpa kunci. Dokumentasi: https://openwaters.io/api/ais/
+- **Dipakai untuk:** tab Live AIS, menanyakan posisi terakhir sampai 200 MMSI kapal tersanksi per pencarian (10 MMSI per
+  permintaan, 20 permintaan per menit per alamat). Diambil browser pengunjung; tidak ada data AIS yang disimpan di repo.
+- **Ketentuan:** gratis untuk penggunaan non-komersial, kredit wajib tampil.
+- Menggantikan aisstream.io, yang tutup permanen 31 Desember 2026.

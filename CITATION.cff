@@ -25,7 +25,7 @@ references:
       - name: "OpenSanctions"
     url: "https://www.opensanctions.org/datasets/default/"
   - type: data
-    title: "aisstream.io WebSocket API"
+    title: "Open Waters AIS API"
     authors:
-      - name: "aisstream.io"
-    url: "https://aisstream.io/documentation"
+      - name: "Open Water Software"
+    url: "https://openwaters.io/api/ais/"
